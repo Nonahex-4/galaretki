@@ -1,0 +1,1727 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<title>GALARETKI</title>
+<meta name="description" content="Układanka z galaretkowymi klockami. Działa na telefonie i komputerze.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect x='3' y='3' width='26' height='26' rx='8' fill='%23A50064' stroke='%232b0a1f' stroke-width='2.5'/%3E%3Cpath d='M9 9.5h9' stroke='%23fff' stroke-width='3.4' stroke-linecap='round'/%3E%3Ccircle cx='22.6' cy='9.5' r='1.7' fill='%23fff'/%3E%3C/svg%3E">
+<meta name="theme-color" content="#ffe3d3">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<style>
+:root{color-scheme:light;--bg:#f3dcea;--ink:#6a3d7d;--glass:rgba(255,255,255,.62);--glass2:rgba(255,255,255,.9);--rim:rgba(255,255,255,.95);--sh:rgba(128,82,150,.26)}
+:root.dark{color-scheme:dark;--bg:#1c1433;--ink:#f0deff;--glass:rgba(190,160,255,.16);--glass2:rgba(190,160,255,.3);--rim:rgba(214,190,255,.42);--sh:rgba(6,2,18,.5)}
+html,body{margin:0;height:100%;background:var(--bg);overflow:hidden;overscroll-behavior:none}
+body{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-text-size-adjust:100%}
+#st{position:fixed;inset:0;overflow:hidden;touch-action:none;-webkit-tap-highlight-color:transparent;outline:none}
+#st canvas{position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none}
+#sa{position:fixed;visibility:hidden;pointer-events:none;padding:env(safe-area-inset-top,0px) env(safe-area-inset-right,0px) env(safe-area-inset-bottom,0px) env(safe-area-inset-left,0px)}
+#ui{position:fixed;display:flex;gap:8px}
+#ui.wide{flex-direction:column;gap:6px}
+#ui.play:not(.wide) #bFS,#ui.play:not(.wide) #bDark{display:none}
+#ui button{all:unset;position:relative;box-sizing:border-box;width:var(--s,44px);height:var(--s,44px);display:grid;place-items:center;border-radius:36%;background:var(--glass);border:2px solid var(--rim);box-shadow:0 3px 10px var(--sh);color:var(--ink);cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none;transition:transform .32s cubic-bezier(.3,2.4,.5,1),background .2s}
+#ui button[hidden]{display:none}
+#ui button::before{content:'';position:absolute;inset:-4px -9px}
+#ui button:active{transform:scale(1.1,.84);transition-duration:.06s}
+#ui button:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
+@media (hover:hover){#ui button:hover{background:var(--glass2)}}
+@media (prefers-reduced-motion:reduce){#ui button{transition:none}#ui button:active{transform:none}}
+#ui svg{width:56%;height:56%;fill:none;stroke:currentColor;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round;pointer-events:none}
+#ui .b,#ui [aria-pressed=true] .a{display:none}
+#ui [aria-pressed=true] .b{display:block}
+</style>
+</head>
+<body>
+<div id="st" tabindex="0" role="application" aria-label="GALARETKI"><canvas id="c"></canvas></div>
+<div id="sa"></div>
+<div id="ui">
+<button id="bFS" type="button" aria-pressed="false" aria-label="Pełny ekran" title="Pełny ekran (F)" hidden>
+<svg class="a" viewBox="0 0 24 24"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></svg>
+<svg class="b" viewBox="0 0 24 24"><path d="M9 4v5H4M20 9h-5V4M15 20v-5h5M4 15h5v5"/></svg>
+</button>
+<button id="bDark" type="button" aria-pressed="false" aria-label="Tryb ciemny" title="Tryb ciemny (N)">
+<svg class="a" viewBox="0 0 24 24"><path d="M20 14.2A8.3 8.3 0 0 1 9.8 4a8.3 8.3 0 1 0 10.2 10.2z"/></svg>
+<svg class="b" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.6v1.8M12 19.6v1.8M2.6 12h1.8M19.6 12h1.8M5.4 5.4l1.2 1.2M17.4 17.4l1.2 1.2M18.6 5.4l-1.2 1.2M6.6 17.4l-1.2 1.2"/></svg>
+</button>
+<button id="bPause" type="button" aria-pressed="false" aria-label="Pauza" title="Pauza (P)" hidden>
+<svg class="a" viewBox="0 0 24 24"><path d="M8.5 5v14M15.5 5v14" stroke-width="4"/></svg>
+<svg class="b" viewBox="0 0 24 24"><path d="M8 5.2v13.6L18.6 12z" fill="currentColor"/></svg>
+</button>
+</div>
+<script>
+'use strict';
+/* ============================================================
+   STAŁE
+   ============================================================ */
+const C = 36;                 // bok komórki (jednostki świata)
+const D = C / 3;              // odstęp węzłów: 3x3 węzły na komórkę
+const R = D / 2;              // promień węzła
+const COLS = 10, ROWS = 18;
+const W = COLS * C, H = ROWS * C;
+const HUD = 2.5 * C, PAD = 0.55 * C;
+
+const STEP = 1 / 120;         // krok logiki
+const SUB = 4;                // podkroki fizyki na krok
+const h = STEP / SUB;
+const G = 1500;               // grawitacja
+const VMAX = 2500;            // twardy limit prędkości węzła
+const FILL = 0.85;            // próg wypełnienia rzędu (85% szerokości)
+
+const S_SOFT = 0.035;         // sprężyna: miękki zakres
+const S_HARD = 0.42;          // sprężyna: poza limitem odkształcenia
+const S_LIM = 0.10;           // limit odkształcenia miękkiego
+const SHAPE_K = 0.012;        // powrót do kształtu (drganie ok. 6-8 Hz)
+const DAMP_IN = 8.5;          // tłumienie wewnętrzne (gaśnięcie drgań)
+const DAMP_AIR = 0.35;
+
+const COLOR = {
+  I: '#00A3E0', O: '#FFD500', T: '#A50064', S: '#009639',
+  Z: '#DA291C', J: '#0055BF', L: '#FE8A18'
+};
+const TYPES = ['I', 'O', 'T', 'S', 'Z', 'J', 'L'];
+const SHAPES = {
+  I: { n: 4, c: [[0,1],[1,1],[2,1],[3,1]] },
+  O: { n: 2, c: [[0,0],[1,0],[0,1],[1,1]] },
+  T: { n: 3, c: [[1,0],[0,1],[1,1],[2,1]] },
+  S: { n: 3, c: [[1,0],[2,0],[0,1],[1,1]] },
+  Z: { n: 3, c: [[0,0],[1,0],[1,1],[2,1]] },
+  J: { n: 3, c: [[0,0],[0,1],[1,1],[2,1]] },
+  L: { n: 3, c: [[2,0],[0,1],[1,1],[2,1]] }
+};
+
+const rnd = (a, b) => a + Math.random() * (b - a);
+const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
+const HPI = Math.PI / 2;
+const REDUCED = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+/* ============================================================
+   WĘZŁY (tablice globalne) I CIAŁA
+   ============================================================ */
+const CAP = 6000;
+const X = new Float64Array(CAP), Y = new Float64Array(CAP);
+const PX = new Float64Array(CAP), PY = new Float64Array(CAP);
+const VX = new Float64Array(CAP), VY = new Float64Array(CAP);
+const SX = new Float64Array(CAP), SY = new Float64Array(CAP);   // pozycje z poprzedniego kroku logiki
+const RX = new Float64Array(CAP), RY = new Float64Array(CAP);   // pozycje do rysowania (pomiędzy krokami)
+const RR = new Float64Array(CAP);
+const BI = new Int32Array(CAP);
+let N = 0;
+let bodies = [];
+
+const nk = (i, j) => (i + 200) * 1000 + (j + 200);
+
+// Budowa ciała z siatki węzłów: sprężyny, obrys, bąbelki
+function mkBody(type, gi, gj, d) {
+  const n = gi.length, map = new Map();
+  let mi = 0, mj = 0;
+  for (let k = 0; k < n; k++) { map.set(nk(gi[k], gj[k]), k); mi += gi[k]; mj += gj[k]; }
+  mi /= n; mj /= n;
+  const qx = new Float64Array(n), qy = new Float64Array(n);
+  let inertia = 0;
+  for (let k = 0; k < n; k++) {
+    qx[k] = (gi[k] - mi) * d; qy[k] = (gj[k] - mj) * d;
+    inertia += qx[k] * qx[k] + qy[k] * qy[k];
+  }
+  const at = (i, j) => { const v = map.get(nk(i, j)); return v === undefined ? -1 : v; };
+  const sa = [], sb = [], sl = [];
+  const link = (a, i, j, L) => { const b = at(i, j); if (b >= 0) { sa.push(a); sb.push(b); sl.push(L * d); } };
+  for (let k = 0; k < n; k++) {
+    const i = gi[k], j = gj[k];
+    link(k, i + 1, j, 1); link(k, i, j + 1, 1);
+    link(k, i + 1, j + 1, Math.SQRT2); link(k, i - 1, j + 1, Math.SQRT2);
+    if (at(i + 1, j) >= 0) link(k, i + 2, j, 2);
+    if (at(i, j + 1) >= 0) link(k, i, j + 2, 2);
+  }
+  const b = {
+    type, gi, gj, d, n, s: 0, mi, mj, qx, qy, inertia,
+    sa: Int32Array.from(sa), sb: Int32Array.from(sb), sl: Float64Array.from(sl),
+    cells: 0, smooth: 0, grp: 0, active: false, doomed: 0, anchor: null,
+    x: 0, y: 0, vx: 0, vy: 0, th: 0, gx: 1, gy: 1, rf: 0.97, rfT: 0.97,
+    fresh: 0, hit: 0, hitX: 0, hitY: 0, lastHit: -1, sup: false, held: false, flash: 0, bub: [], loops: null, P: null, calm: 0
+  };
+  traceLoops(b, at);
+  const nb = Math.max(2, Math.round(n / 9 * 1.7));
+  for (let k = 0; k < nb; k++) {
+    b.bub.push({ i: (Math.random() * n) | 0, ox: rnd(-3, 3) * d / D, oy: rnd(-3, 3) * d / D,
+      r: (Math.random() < 0.25 ? rnd(3.2, 4.8) : rnd(1.3, 2.8)) * d / D, p: rnd(0, 7), s: rnd(0.5, 1.3) });
+  }
+  return b;
+}
+
+// Obwód siatki węzłów jako zamknięte pętle punktów doczepionych do węzłów
+const DX4 = [0, 1, 0, -1], DY4 = [-1, 0, 1, 0];
+function traceLoops(b, at) {
+  const starts = new Map(), all = [];
+  for (let k = 0; k < b.n; k++) {
+    const i = b.gi[k], j = b.gj[k];
+    const v = [[i, j, i + 1, j], [i + 1, j, i + 1, j + 1], [i + 1, j + 1, i, j + 1], [i, j + 1, i, j]];
+    for (let q = 0; q < 4; q++) {
+      if (at(i + DX4[q], j + DY4[q]) >= 0) continue;
+      const e = { k, q, a: nk(v[q][0], v[q][1]), z: nk(v[q][2], v[q][3]), used: false };
+      all.push(e);
+      if (!starts.has(e.a)) starts.set(e.a, []);
+      starts.get(e.a).push(e);
+    }
+  }
+  const cn = [], ca = [], cb = [], cq = [], loops = [];
+  const opp = (k, q) => at(b.gi[k] - DX4[q], b.gj[k] - DY4[q]);
+  for (const e0 of all) {
+    if (e0.used) continue;
+    const from = cn.length;
+    let e = e0;
+    while (e && !e.used) {
+      e.used = true;
+      cn.push(e.k); ca.push(opp(e.k, e.q)); cb.push(-2); cq.push(e.q);
+      const cand = (starts.get(e.z) || []).filter(o => !o.used || o === e0);
+      let nx = cand.length > 1 ? (cand.find(o => o.k === e.k) || cand[0]) : cand[0];
+      if (nx && nx.k === e.k && nx.q !== e.q) {
+        cn.push(e.k); ca.push(opp(e.k, e.q)); cb.push(opp(e.k, nx.q)); cq.push(e.q + 4);
+      }
+      e = nx;
+    }
+    loops.push([from, cn.length]);
+  }
+  b.cn = Int32Array.from(cn); b.ca = Int32Array.from(ca); b.cb = Int32Array.from(cb); b.cq = Int32Array.from(cq);
+  b.loops = loops; b.P = new Float32Array(cn.length * 2);
+}
+
+// Pozycje obrysu z aktualnych pozycji węzłów (ekstrapolacja lokalnego odkształcenia)
+const EV = [0, 0];
+function edgeVec(b, XA, YA, o, k, op, q, th) {
+  let vx, vy;
+  if (op >= 0) {
+    vx = XA[o + k] - XA[o + op]; vy = YA[o + k] - YA[o + op];
+    const l = Math.hypot(vx, vy) || 1, t = clamp(l, b.d * 0.62, b.d * 1.4) / l;
+    vx *= t; vy *= t;
+  } else {
+    const c = Math.cos(th), s = Math.sin(th);
+    vx = (c * DX4[q] - s * DY4[q]) * b.d; vy = (s * DX4[q] + c * DY4[q]) * b.d;
+  }
+  EV[0] = vx * 0.5; EV[1] = vy * 0.5;
+}
+function contour(b, XA, YA, o, th, out) {
+  for (let m = 0; m < b.cn.length; m++) {
+    const k = b.cn[m], q = b.cq[m];
+    edgeVec(b, XA, YA, o, k, b.ca[m], q & 3, th);
+    let ex = EV[0], ey = EV[1];
+    if (q > 3) {
+      edgeVec(b, XA, YA, o, k, b.cb[m], (q + 1) & 3, th);
+      ex = (ex + EV[0]) * 0.66; ey = (ey + EV[1]) * 0.66;
+    }
+    out[m * 2] = XA[o + k] + ex; out[m * 2 + 1] = YA[o + k] + ey;
+  }
+  for (let q = 0; q < b.smooth; q++) for (const [f, t] of b.loops) {
+    let ax = out[t * 2 - 2], ay = out[t * 2 - 1]; const fx = out[f * 2], fy = out[f * 2 + 1];
+    for (let k = f; k < t; k++) {
+      const x = out[k * 2], y = out[k * 2 + 1], nx = k + 1 < t ? out[k * 2 + 2] : fx, ny = k + 1 < t ? out[k * 2 + 3] : fy;
+      out[k * 2] = (ax + nx) * 0.25 + x * 0.5; out[k * 2 + 1] = (ay + ny) * 0.25 + y * 0.5; ax = x; ay = y;
+    }
+  }
+}
+
+function addBody(b, px, py) {
+  b.s = N;
+  const id = bodies.length;
+  bodies.push(b);
+  for (let k = 0; k < b.n; k++) {
+    X[N] = PX[N] = SX[N] = px[k]; Y[N] = PY[N] = SY[N] = py[k];
+    VX[N] = VY[N] = 0; RR[N] = b.d * 0.5 * b.rf; BI[N] = id; N++;
+  }
+  return b;
+}
+function removeBodies(dead) {
+  const keep = [];
+  let w = 0;
+  for (const b of bodies) {
+    if (dead.has(b)) { if (grab && grab.b === b) grab = null; continue; }
+    const s = b.s;
+    if (s !== w) for (let k = 0; k < b.n; k++) {
+      X[w+k] = X[s+k]; Y[w+k] = Y[s+k]; PX[w+k] = PX[s+k]; PY[w+k] = PY[s+k];
+      VX[w+k] = VX[s+k]; VY[w+k] = VY[s+k]; RR[w+k] = RR[s+k]; SX[w+k] = SX[s+k]; SY[w+k] = SY[s+k];
+    }
+    for (let k = 0; k < b.n; k++) BI[w + k] = keep.length;
+    b.s = w; w += b.n; keep.push(b);
+  }
+  bodies = keep; N = w;
+}
+
+function pieceLattice(cells) {
+  const gi = [], gj = [];
+  for (const [cx, cy] of cells) for (let j = 0; j < 3; j++) for (let i = 0; i < 3; i++) { gi.push(cx * 3 + i); gj.push(cy * 3 + j); }
+  return [gi, gj];
+}
+// Klocek z punktem obrotu (środek pudełka) w (px,py) i obrotem rot*90°
+function mkPiece(type, px, py, rot, d = D) {
+  const sh = SHAPES[type], [gi, gj] = pieceLattice(sh.c);
+  const b = mkBody(type, gi, gj, d);
+  b.cells = 4;
+  const mid = sh.n * 1.5 - 0.5;
+  b.ox = (mid - b.mi) * d; b.oy = (mid - b.mj) * d;   // środek obrotu względem środka masy
+  const xs = [], ys = [], c = Math.cos(rot * HPI), s = Math.sin(rot * HPI);
+  for (let k = 0; k < b.n; k++) {
+    const x = b.qx[k] - b.ox, y = b.qy[k] - b.oy;
+    xs.push(px + c * x - s * y); ys.push(py + s * x + c * y);
+  }
+  b.th = rot * HPI;
+  return addBody(b, xs, ys);
+}
+
+/* ============================================================
+   SIATKA PRZESTRZENNA + KOLIZJE
+   ============================================================ */
+const HC = D, GX0 = -30, GY0 = -170;
+const GW = Math.ceil((W + 60) / HC), GH = Math.ceil((H + 210) / HC);
+const head = new Int32Array(GW * GH), nextN = new Int32Array(CAP), cellOf = new Int32Array(CAP);
+function buildHash() {
+  head.fill(-1);
+  for (let i = N - 1; i >= 0; i--) {
+    const gx = clamp(((X[i] - GX0) / HC) | 0, 1, GW - 2), gy = clamp(((Y[i] - GY0) / HC) | 0, 1, GH - 2);
+    const c = gy * GW + gx;
+    cellOf[i] = c; nextN[i] = head[c]; head[c] = i;
+  }
+}
+const NEI = [0, 1, GW - 1, GW, GW + 1];
+
+function collide() {
+  buildHash();
+  for (let i = 0; i < N; i++) {
+    const bi = BI[i], A = bodies[bi], ci = cellOf[i];
+    for (let q = 0; q < 5; q++) {
+      let j = q ? head[ci + NEI[q]] : nextN[i];
+      for (; j >= 0; j = nextN[j]) {
+        if (BI[j] === bi) continue;
+        const dx = X[j] - X[i], dy = Y[j] - Y[i], rr = RR[i] + RR[j], d2 = dx * dx + dy * dy;
+        if (d2 >= rr * rr) continue;
+        const B = bodies[BI[j]];
+        if (B.grp !== A.grp) continue;
+        const d = Math.sqrt(d2) || 1e-4, nx = d2 > 1e-8 ? dx / d : 0, ny = d2 > 1e-8 ? dy / d : 1, pen = rr - d;
+        // względne przesunięcie w tym podkroku
+        const rx = (X[j] - PX[j]) - (X[i] - PX[i]), ry = (Y[j] - PY[j]) - (Y[i] - PY[i]);
+        const rn = rx * nx + ry * ny, close = rn < 0 ? -rn : 0;
+        // wypychanie ograniczone: brak "wybuchów" przy głębokim nałożeniu
+        const corr = Math.min(pen * 0.8, close + 0.32);
+        let wi = 0.5;
+        if (ny > 0.35) wi = 0.62; else if (ny < -0.35) wi = 0.38;   // górne ustępują mocniej = stabilny stos
+        const wj = 1 - wi;
+        X[i] -= nx * corr * wi; Y[i] -= ny * corr * wi;
+        X[j] += nx * corr * wj; Y[j] += ny * corr * wj;
+        const mu = (A.active || B.active) ? 0.04 : 0.5;
+        const tx = rx - nx * rn, ty = ry - ny * rn, tl = Math.sqrt(tx * tx + ty * ty);
+        if (tl > 1e-7) {
+          const f = Math.min(1, mu * corr / tl) * 0.5;
+          X[i] += tx * f; Y[i] += ty * f; X[j] -= tx * f; Y[j] -= ty * f;
+        }
+        const sp = close / h;
+        if (sp > A.hit) { A.hit = sp; A.hitX = X[i]; A.hitY = Y[i]; }
+        if (sp > B.hit) { B.hit = sp; B.hitX = X[i]; B.hitY = Y[i]; }
+        if (A.active && ny > 0.5) A.sup = true;
+        if (B.active && ny < -0.5) B.sup = true;
+      }
+    }
+  }
+  // ściany i dno
+  for (let i = 0; i < N; i++) {
+    const b = bodies[BI[i]];
+    if (b.anchor) continue;
+    const r = R;
+    if (X[i] < r) { const s = (PX[i] - X[i]) / h; if (s > b.hit) { b.hit = s; b.hitX = X[i]; b.hitY = Y[i]; } X[i] = r; if (!b.active) Y[i] -= (Y[i] - PY[i]) * 0.02; }
+    else if (X[i] > W - r) { const s = (X[i] - PX[i]) / h; if (s > b.hit) { b.hit = s; b.hitX = X[i]; b.hitY = Y[i]; } X[i] = W - r; if (!b.active) Y[i] -= (Y[i] - PY[i]) * 0.02; }
+    if (Y[i] > H - r) {
+      const s = (Y[i] - PY[i]) / h; if (s > b.hit) { b.hit = s; b.hitX = X[i]; b.hitY = H; }
+      Y[i] = H - r;
+      X[i] -= (X[i] - PX[i]) * (b.active ? 0.05 : 0.45);
+      b.sup = true;
+    }
+  }
+}
+
+/* ============================================================
+   PODKROK FIZYKI
+   ============================================================ */
+function substep() {
+  if (grab) grabForce();
+  // siły i całkowanie
+  const air = Math.exp(-DAMP_AIR * h);
+  for (let m = 0; m < bodies.length; m++) {
+    const b = bodies[m], s = b.s, e = s + b.n;
+    let mx = 0, my = 0, cx = 0, cy = 0;
+    for (let i = s; i < e; i++) { mx += VX[i]; my += VY[i]; cx += X[i]; cy += Y[i]; }
+    mx /= b.n; my /= b.n; cx /= b.n; cy /= b.n;
+    let ax = 0, ay = G * h;
+    if (b.anchor) {
+      ax = ((b.anchor.x - cx) * 190 - mx * 7) * h; ay = ((b.anchor.y - cy) * 190 - my * 7) * h;
+    } else if (b.active) {
+      const c = Math.cos(A.ang), sn = Math.sin(A.ang);
+      const tx = pivotX(A.col) - (c * b.ox - sn * b.oy);
+      ax = (clamp((tx - cx) * 20, -950, 950) - mx) * Math.min(1, 34 * h);
+      const vt = A.drop ? 2300 : A.soft ? Math.max(A.speed * 5, 15 * C) : A.speed;
+      ay = A.drop && !b.sup ? (vt - my) * 0.3 : clamp((vt - my) * 0.12, -2600 * h, 2000 * h);
+      if (A.lift > 0) { const l = Math.min(A.lift, 2.5); A.lift -= l; for (let i = s; i < e; i++) Y[i] -= l; }
+    } else if (!b.held && b.cells && !b.doomed) {
+      // delikatne dociąganie do kolumn, żeby luki pozostały czytelne
+      const sn = Math.round(b.th / HPI) * HPI;
+      if (Math.abs(b.th - sn) < 0.3) {
+        const c0 = Math.cos(sn), s0 = Math.sin(sn), x = cx + c0 * b.qx[4] - s0 * b.qy[4], off = (Math.round(x / C - 0.5) + 0.5) * C - x;
+        ax = clamp(off, -8, 8) * 22 * h;
+      }
+    }
+    for (let i = s; i < e; i++) {
+      let vx = (VX[i] + ax) * air, vy = (VY[i] + ay) * air;
+      const v2 = vx * vx + vy * vy;
+      if (v2 > VMAX * VMAX) { const f = VMAX / Math.sqrt(v2); vx *= f; vy *= f; }
+      PX[i] = X[i]; PY[i] = Y[i];
+      X[i] += vx * h; Y[i] += vy * h;
+    }
+  }
+  // sprężyny (nieliniowe: miękkie w środku zakresu, sztywne na krańcach) i powrót do kształtu
+  for (let m = 0; m < bodies.length; m++) {
+    const b = bodies[m], s = b.s, n = b.n;
+    if (!b.doomed) {
+      const sa = b.sa, sb = b.sb, sl = b.sl;
+      for (let k = 0; k < sa.length; k++) {
+        const i = s + sa[k], j = s + sb[k], L = sl[k];
+        const dx = X[j] - X[i], dy = Y[j] - Y[i], l = Math.sqrt(dx * dx + dy * dy) || 1e-4;
+        const ext = l - L, lim = (b.held ? 0.34 : S_LIM) * L;
+        let f = S_SOFT * ext;
+        if (ext > lim) f += S_HARD * (ext - lim); else if (ext < -lim) f += S_HARD * (ext + lim);
+        f = f * 0.5 / l;
+        X[i] += dx * f; Y[i] += dy * f; X[j] -= dx * f; Y[j] -= dy * f;
+      }
+    }
+    let cx = 0, cy = 0;
+    for (let i = s; i < s + n; i++) { cx += X[i]; cy += Y[i]; }
+    cx /= n; cy /= n; b.x = cx; b.y = cy;
+    const qx = b.qx, qy = b.qy;
+    let ca = 0, sa2 = 0;
+    for (let k = 0; k < n; k++) {
+      const dx = X[s + k] - cx, dy = Y[s + k] - cy;
+      ca += dx * qx[k] + dy * qy[k]; sa2 += dy * qx[k] - dx * qy[k];
+    }
+    let th = Math.atan2(sa2, ca);
+    th += Math.round((b.th - th) / (2 * Math.PI)) * 2 * Math.PI;
+    b.th = th;
+    let goal = th, al = SHAPE_K;
+    if (b.active) { goal = A.ang; al = 0.03; }
+    else if (b.anchor) goal = th + clamp(-th * 0.2, -0.03, 0.03);
+    else if (!b.held) { const sn = Math.round(th / HPI) * HPI; const mt = b.fresh > 0 ? 0.05 : 0.018; goal = th + clamp((sn - th) * 0.18, -mt, mt); }
+    if (b.doomed) al = 0.09; else if (b.held) al *= 0.4;
+    const c = Math.cos(goal), sn = Math.sin(goal), gx = b.gx, gy = b.gy, dl = b.held ? b.d * 2.2 : b.d * 0.62;
+    for (let k = 0; k < n; k++) {
+      const i = s + k;
+      const ex = cx + (c * qx[k] - sn * qy[k]) * gx - X[i], ey = cy + (sn * qx[k] + c * qy[k]) * gy - Y[i];
+      const dv = Math.sqrt(ex * ex + ey * ey), a = dv > dl ? al + 0.16 * (1 - dl / dv) : al;   // im dalej od kształtu, tym sztywniej
+      X[i] += ex * a; Y[i] += ey * a;
+    }
+  }
+  collide();
+  // prędkości + tłumienie wewnętrzne względem ruchu sztywnego
+  const kd = 1 - Math.exp(-DAMP_IN * h), ih = 1 / h;
+  for (let m = 0; m < bodies.length; m++) {
+    const b = bodies[m], s = b.s, e = s + b.n;
+    let mx = 0, my = 0, cx = 0, cy = 0;
+    for (let i = s; i < e; i++) {
+      VX[i] = (X[i] - PX[i]) * ih; VY[i] = (Y[i] - PY[i]) * ih;
+      mx += VX[i]; my += VY[i]; cx += X[i]; cy += Y[i];
+    }
+    mx /= b.n; my /= b.n; cx /= b.n; cy /= b.n;
+    let L = 0, I = 0, ke = 0;
+    for (let i = s; i < e; i++) {
+      const dx = X[i] - cx, dy = Y[i] - cy;
+      L += dx * (VY[i] - my) - dy * (VX[i] - mx); I += dx * dx + dy * dy; ke += VX[i] * VX[i] + VY[i] * VY[i];
+    }
+    const w = L / (I || 1);
+    const wd = b.active || b.held || b.anchor ? 0 : w * Math.min(1, 7 * h);   // tłumienie kołysania
+    ke /= b.n;
+    // świeżo położony klocek: tłumione odbicie, drgania zostają
+    let sx = 0, sy = 0;
+    if (b.fresh > 0) { sx = -mx * Math.min(1, 9 * h); sy = my < 0 ? -my * Math.min(1, 26 * h) : 0; }
+    b.vx = mx; b.vy = my;
+    // wygaszanie mikrodrgań w spoczynku
+    const rest = !b.active && !b.held && !b.anchor && ke < 260 ? 0.965 : 1;
+    for (let i = s; i < e; i++) {
+      const dx = X[i] - cx, dy = Y[i] - cy;
+      VX[i] = (VX[i] + (mx - w * dy - VX[i]) * kd + sx + wd * dy) * rest;
+      VY[i] = (VY[i] + (my + w * dx - VY[i]) * kd + sy - wd * dx) * rest;
+    }
+  }
+}
+
+/* ============================================================
+   CHWYTANIE I ŚCISKANIE
+   ============================================================ */
+let grab = null;
+const mouse = { x: -999, y: -999, over: false };
+
+function findNode(x, y, rad) {
+  let best = -1, bd = rad * rad;
+  for (let i = 0; i < N; i++) {
+    const b = bodies[BI[i]];
+    if (b.active || b.doomed) continue;
+    const d = (X[i] - x) ** 2 + (Y[i] - y) ** 2;
+    if (d < bd) { bd = d; best = i; }
+  }
+  return best;
+}
+function startGrab(x, y) {
+  const n = findNode(x, y, C * 0.6);
+  if (n < 0) return false;
+  const b = bodies[BI[n]], idx = [], ox = [], oy = [], rad = C * 1.05 * Math.max(0.6, b.d / D);
+  for (let k = 0; k < b.n; k++) {
+    const dx = X[b.s + k] - x, dy = Y[b.s + k] - y;
+    if (dx * dx + dy * dy < rad * rad) { idx.push(k); ox.push(dx); oy.push(dy); }
+  }
+  if (!idx.length) return false;
+  grab = { b, idx, ox, oy, t: 0, x, y, tug: 0, ax: 0, ay: 1 };
+  b.held = true;
+  SFX.squelch(0.55, 1);
+  return true;
+}
+function endGrab(slip) {
+  if (!grab) return;
+  grab.b.held = false;
+  SFX.plop(slip ? 0.8 : 0.5);
+  grab = null;
+}
+function grabForce() {
+  const g = grab, b = g.b, s = b.s;
+  g.t += h;
+  let cx = 0, cy = 0;
+  for (const k of g.idx) { cx += X[s + k]; cy += Y[s + k]; }
+  cx /= g.idx.length; cy /= g.idx.length;
+  const tx = mouse.x - cx, ty = mouse.y - cy, tg = Math.hypot(tx, ty); g.tug = tg;
+  // ścisk w poprzek kierunku ciągnięcia, wydłużenie wzdłuż (bez ruchu: palce z boków)
+  if (tg > 5) {
+    const sg = tx * g.ax + ty * g.ay < 0 ? -1 : 1, q = 14 * h * Math.min(1, tg / 22);
+    g.ax += (tx / tg * sg - g.ax) * q; g.ay += (ty / tg * sg - g.ay) * q;
+    const l = Math.hypot(g.ax, g.ay) || 1; g.ax /= l; g.ay /= l;
+  }
+  const on = Math.min(1, g.t / 0.12), thin = 1 - 0.56 * on, lng = 1 + (0.22 + 0.3 * Math.min(1, tg / C)) * on;
+  for (let m = 0; m < g.idx.length; m++) {
+    const i = s + g.idx[m];
+    const al = (g.ox[m] * g.ax + g.oy[m] * g.ay), k = al * (lng - thin);
+    let ax = (mouse.x + g.ox[m] * thin + g.ax * k - X[i]) * 1900 - VX[i] * 62;
+    let ay = (mouse.y + g.oy[m] * thin + g.ay * k - Y[i]) * 1900 - VY[i] * 62;
+    if (ay < 0 && !b.anchor) ay *= 0.55;               // w górę słabiej: ściskanie, nie przenoszenie
+    const l = Math.hypot(ax, ay), mxa = 17000;
+    if (l > mxa) { ax *= mxa / l; ay *= mxa / l; }
+    VX[i] += ax * h; VY[i] += ay * h;
+  }
+}
+
+/* ============================================================
+   LOGIKA GRY
+   ============================================================ */
+let state = 'menu', paused = false, T = 0, timeScale = 1;
+let score = 0, shown = 0, lines = 0, chain = 0, lastClear = -9;
+let bag = [], nextType = null, nextBody = null, spawnT = -1;
+let pend = 0, clearing = false, overT = 0, menuN = 0, menuT = 0, playBtn = null;
+let tasks = [];
+let shake = 0, hudKick = 0, hudVel = 0, flashBands = [];
+let covT = 0;
+const A = { b: null, mt: 0, type: 'T', rot: 0, ang: 0, col: 3, speed: 60, soft: false, drop: false, lift: 0, lock: 0, resets: 0, stuck: 0, off: 0 };
+const keys = { l: false, r: false, d: false, das: 0, dir: 0 };
+const later = (t, f) => tasks.push({ t: T + t, f });
+const pivotX = col => (col + SHAPES[A.type].n / 2) * C;
+
+function draw7() {
+  if (!bag.length) { bag = TYPES.slice(); for (let i = 6; i > 0; i--) { const j = (Math.random() * (i + 1)) | 0; [bag[i], bag[j]] = [bag[j], bag[i]]; } }
+  return bag.pop();
+}
+let nextShift = 0;            // na wąskim ekranie robi miejsce na przyciski
+const nextX = () => W - (nextType === 'I' ? 50 : 40) - nextShift;
+function setNext() {
+  if (nextBody) removeBodies(new Set([nextBody]));
+  nextType = draw7();
+  const d = 7.6, ax = nextX(), ay = -HUD * 0.5;
+  nextBody = mkPiece(nextType, ax, ay, 0, d);
+  nextBody.grp = 2; nextBody.anchor = { x: ax, y: ay };
+  for (let k = 0; k < nextBody.n; k++) {
+    const i = nextBody.s + k;
+    X[i] = PX[i] = SX[i] = ax + (X[i] - ax) * 0.82; Y[i] = PY[i] = SY[i] = ay + (Y[i] - ay) * 1.12;
+  }
+}
+// Czy sztywna poza klocka mieści się w planszy i nie wchodzi w leżące galaretki
+function poseFree(col, py, rot, tol = 2) {
+  const b = A.b, c = Math.cos(rot * HPI), s = Math.sin(rot * HPI), px = pivotX(col);
+  let bad = 0;
+  for (let k = 0; k < b.n; k++) {
+    const x0 = b.qx[k] - b.ox, y0 = b.qy[k] - b.oy;
+    const x = px + c * x0 - s * y0, y = py + s * x0 + c * y0;
+    if (x < 1 || x > W - 1 || y > H + 2) return false;
+    if (touches(x, y, D * 0.66) && ++bad > tol) return false;
+  }
+  return true;
+}
+function touches(x, y, rad) {
+  const gx = clamp(((x - GX0) / HC) | 0, 1, GW - 2), gy = clamp(((y - GY0) / HC) | 0, 1, GH - 2);
+  for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++)
+    for (let n = head[(gy + j) * GW + gx + i]; n >= 0; n = nextN[n]) {
+      if (n >= N) continue;
+      const b = bodies[BI[n]];
+      if (b.active || b.grp || b.doomed) continue;
+      if ((X[n] - x) ** 2 + (Y[n] - y) ** 2 < rad * rad) return true;
+    }
+  return false;
+}
+function pivotY() {
+  const b = A.b; return b.y + Math.sin(A.ang) * b.ox + Math.cos(A.ang) * b.oy;
+}
+function spawn() {
+  A.type = nextType; A.rot = 0; A.ang = 0; A.soft = false; A.drop = false; A.lift = 0;
+  A.lock = 0; A.resets = 0; A.stuck = 0; A.off = 0;
+  const n = SHAPES[A.type].n;
+  A.col = Math.floor((COLS - n) / 2);
+  A.speed = Math.min(9, 1.45 + (1 + Math.floor(lines / 6)) * 0.4) * C;
+  const py = -0.6 * C + (n === 2 ? 0 : 0);
+  const b = mkPiece(A.type, pivotX(A.col), py, 0);
+  b.active = true; b.rf = b.rfT = 0.86;
+  for (let i = b.s; i < b.s + b.n; i++) { RR[i] = R * b.rf; VY[i] = A.speed; }
+  A.b = b;
+  setNext();
+  buildHash();
+  if (!poseFree(A.col, py + C, 0, 7)) gameOver();
+}
+function move(dir) {
+  if (!A.b || A.drop) return false;
+  if (!poseFree(A.col + dir, pivotY(), A.rot)) return false;
+  A.col += dir; A.off = 0; relock(); SFX.tick(dir); hintDone('move');
+  return true;
+}
+function rotate(dir) {
+  if (!A.b || A.drop || A.type === 'O') { if (A.b && !A.drop) { SFX.twist(); wobble(A.b, 90); hintDone('rot'); } return; }
+  const py = pivotY(), rot = A.rot + dir;
+  for (const [kx, ky] of [[0,0],[1,0],[-1,0],[0,.5],[0,1],[1,.5],[-1,.5],[1,1],[-1,1],[2,0],[-2,0],[0,1.6]]) {
+    if (poseFree(A.col + kx, py - ky * C, rot)) {
+      A.rot = rot; A.col += kx; A.lift += ky * C; relock(); SFX.twist(); hintDone('rot'); return;
+    }
+  }
+  wobble(A.b, 70);
+}
+function relock() { if (A.lock > 0 && A.resets < 10) { A.lock = 0; A.resets++; } }
+function wobble(b, v) { for (let i = b.s; i < b.s + b.n; i++) { VX[i] += (Y[i] - b.y) / C * v; VY[i] -= (X[i] - b.x) / C * v * 0.6; } }
+function hardDrop() {
+  if (!A.b || A.drop) return;
+  A.drop = true; A.b.gx = 0.9; A.b.gy = 1.14; A.dropY = A.b.y; SFX.whoosh(); hintDone('drop');
+}
+function lockPiece() {
+  const b = A.b;
+  if (A.drop) score += Math.max(0, Math.round((b.y - A.dropY) / C)) * 2;
+  b.active = false; b.gx = b.gy = 1; b.rfT = 0.97;
+  b.fresh = 0.7;
+  // energia uderzenia zamieniona w spłaszczenie: góra dalej jedzie w dół, boki się rozpychają
+  let bot = -1e9; for (let i = b.s; i < b.s + b.n; i++) bot = Math.max(bot, Y[i]);
+  const q = A.drop ? 7.5 : 2.6, keep = A.drop ? 0.12 : 0.5;
+  for (let i = b.s; i < b.s + b.n; i++) { VX[i] = VX[i] * keep + (X[i] - b.x) * q * 0.8; VY[i] = VY[i] * keep + (bot - Y[i]) * q; }
+  if (A.drop) { SFX.thud(1, 1, (b.x - W / 2) / W); b.lastHit = T; shake = Math.max(shake, 5); specks(b, 10); }
+  A.b = null; spawnT = 0.24;
+  softPtr = false; hint.n++; for (const t of fingers.values()) t.ly = t.y;   // następny klocek nie dziedziczy opuszczania
+}
+
+/* --- pokrycie rzędów liczone z rzeczywistego obrysu galaretek --- */
+const SLN = 6, SL = ROWS * SLN, SLH = C / SLN;
+const cov = new Float32Array(SL);
+const xs = new Float64Array(64);
+function coverage() {
+  cov.fill(0);
+  for (const b of bodies) {
+    if (b.active || b.grp || b.doomed) continue;
+    const P = b.P; contour(b, X, Y, b.s, b.th, P);
+    let y0 = 1e9, y1 = -1e9;
+    for (let k = 1; k < P.length; k += 2) { if (P[k] < y0) y0 = P[k]; if (P[k] > y1) y1 = P[k]; }
+    const k0 = Math.max(0, Math.ceil(y0 / SLH - 0.5)), k1 = Math.min(SL - 1, Math.floor(y1 / SLH - 0.5));
+    const [from, to] = b.loops[0];
+    for (let q = k0; q <= k1; q++) {
+      const y = (q + 0.5) * SLH; let n = 0;
+      for (let k = from; k < to; k++) {
+        const l = k + 1 < to ? k + 1 : from, ya = P[k * 2 + 1], yb = P[l * 2 + 1];
+        if ((ya <= y) !== (yb <= y) && n < 60) {
+          const x = P[k * 2] + (y - ya) / (yb - ya) * (P[l * 2] - P[k * 2]);
+          let m = n++; while (m > 0 && xs[m - 1] > x) { xs[m] = xs[m - 1]; m--; } xs[m] = x;
+        }
+      }
+      for (let k = 0; k + 1 < n; k += 2) cov[q] += Math.max(0, Math.min(W, xs[k + 1]) - Math.max(0, xs[k])) / W;
+    }
+  }
+}
+function findBands() {
+  const out = [], avg = k => {
+    let a = 0, m = 9; for (let q = 0; q < 5; q++) { const v = cov[k - q]; a += v; if (v < m) m = v; }
+    return m < FILL * 0.86 ? 0 : a / 5;
+  };
+  for (let k = SL - 1; k >= 4; k--) {
+    let v = avg(k); if (v < FILL) continue;
+    let best = k; for (let q = 1; q <= 3 && k - q >= 4; q++) { const u = avg(k - q); if (u > v + 0.004) { v = u; best = k - q; } }
+    out.push((best - 1.5) * SLH);        // środek pasa
+    k = best - 4;
+  }
+  return out;
+}
+
+// Rozdzielenie ciała: komórki skazane stają się osobnymi ciałami, reszta zachowuje kształt i ruch
+function splitCells(b, flags, makeDoomed) {
+  const comps = [], seen = flags.slice(), gc = [];
+  for (let k = 0; k < b.cells; k++) gc.push([b.gi[k * 9] / 3, b.gj[k * 9] / 3]);
+  for (let k = 0; k < b.cells; k++) if (!seen[k]) {
+    const comp = [k]; seen[k] = true;
+    for (let q = 0; q < comp.length; q++) for (let m = 0; m < b.cells; m++)
+      if (!seen[m] && Math.abs(gc[m][0] - gc[comp[q]][0]) + Math.abs(gc[m][1] - gc[comp[q]][1]) === 1) { seen[m] = true; comp.push(m); }
+    comps.push({ c: comp, dead: false });
+  }
+  for (let k = 0; k < b.cells; k++) if (flags[k]) comps.push({ c: [k], dead: true });
+  const res = [];
+  for (const { c, dead } of comps) {
+    if (dead && !makeDoomed) continue;
+    const gi = [], gj = [], px = [], py = [], vx = [], vy = [];
+    for (const k of c) for (let q = 0; q < 9; q++) {
+      const l = k * 9 + q, i = b.s + l;
+      gi.push(b.gi[l]); gj.push(b.gj[l]); px.push(X[i]); py.push(Y[i]); vx.push(VX[i]); vy.push(VY[i]);
+    }
+    const nb = mkBody(b.type, gi, gj, b.d);
+    nb.cells = c.length; nb.th = b.th; nb.rf = b.rf; nb.rfT = dead ? 0.42 : 0.97;
+    if (dead) nb.doomed = 1e-6;
+    addBody(nb, px, py);
+    for (let q = 0; q < nb.n; q++) { VX[nb.s + q] = vx[q]; VY[nb.s + q] = vy[q]; }
+    res.push(nb);
+  }
+  return res;
+}
+
+function doClear(bands) {
+  const dead = new Set(), doomed = [];
+  for (const b of bodies.slice()) {
+    if (b.active || b.grp || b.doomed || !b.cells) continue;
+    const fl = []; let any = false;
+    for (let k = 0; k < b.cells; k++) {
+      const y = Y[b.s + k * 9 + 4], f = bands.some(c => Math.abs(y - c) < C * 0.55);
+      fl.push(f); any = any || f;
+    }
+    if (!any) continue;
+    dead.add(b);
+    for (const nb of splitCells(b, fl, true)) if (nb.doomed) doomed.push(nb);
+  }
+  if (!doomed.length) return;
+  removeBodies(dead);
+  clearing = true;
+  chain = T - lastClear < 1.8 ? chain + 1 : 1;
+  const n = bands.length, lvl = 1 + Math.floor(lines / 6);
+  score += ([0, 100, 300, 500, 800][n] || 800 + (n - 4) * 300) * lvl * chain;
+  lines += n; hudVel += 5 + n * 2;
+  SFX.crush(n);
+  for (const y of bands) flashBands.push({ y, t: 0 });
+  // pękanie od środka na boki
+  doomed.sort((p, q) => Math.abs(p.x - W / 2) - Math.abs(q.x - W / 2));
+  const T0 = 0.25, span = 0.2 + 0.05 * n;
+  doomed.forEach((b, i) => later(T0 + span * i / doomed.length, () => {
+    if (!bodies.includes(b)) return;
+    burst(b, 9, 1); SFX.pop(i / doomed.length, 0.55, (b.x - W / 2) / W);
+    removeBodies(new Set([b]));
+    shake = Math.max(shake, 3 + n * 1.6);
+  }));
+  later(T0 + span + 0.02, () => { clearing = false; lastClear = T; });
+}
+
+function popAll(list, span, done) {
+  list.forEach((b, i) => later(span * i / Math.max(1, list.length), () => {
+    if (!bodies.includes(b)) return;
+    burst(b, 7, 0.8); SFX.pop(i / list.length, 0.4, (b.x - W / 2) / W);
+    removeBodies(new Set([b]));
+  }));
+  later(span + 0.05, done);
+}
+function gameOver() {
+  if (state !== 'play') return;
+  state = 'over'; spawnT = -1; clearing = false; tasks = []; endGrab();
+  if (A.b) { A.b.active = false; A.b.gx = A.b.gy = 1; A.b = null; }
+  SFX.fall();
+  const list = bodies.filter(b => !b.anchor).sort((a, b) => a.y - b.y);
+  later(0.7, () => popAll(list, 1.3, menu));
+}
+function startGame() {
+  if (state !== 'menu') return;
+  state = 'start'; endGrab(); SFX.pop(0.5, 0.8, 0);
+  const first = playBtn, list = bodies.filter(b => b !== first).sort((a, b) => a.x - b.x);
+  burst(first, 26, 1.2); removeBodies(new Set([first])); playBtn = null;
+  popAll(list, 0.55, () => {
+    state = 'play'; score = shown = lines = chain = 0; lastClear = -9; bag = []; pend = 0; hint.n = 0; steerOff(); overT = 0; nextBody = null;
+    setNext(); spawnT = 0.15;
+  });
+}
+
+/* --- menu: tytuł z galaretek, wszystko da się ściskać --- */
+const GLYPH = {
+  G: ['.XXXX.','XXXXXX','XX..XX','XX....','XX....','XX.XXX','XX.XXX','XX..XX','XX..XX','XXXXXX','.XXXX.'],
+  A: ['.XXXX.','XXXXXX','XX..XX','XX..XX','XX..XX','XXXXXX','XXXXXX','XX..XX','XX..XX','XX..XX','XX..XX'],
+  L: ['XX...','XX...','XX...','XX...','XX...','XX...','XX...','XX...','XX...','XXXXX','XXXXX'],
+  R: ['XXXXX.','XXXXXX','XX..XX','XX..XX','XXXXXX','XXXXX.','XXXX..','XX.XX.','XX.XX.','XX..XX','XX..XX'],
+  E: ['XXXXX','XXXXX','XX...','XX...','XXXX.','XXXX.','XX...','XX...','XX...','XXXXX','XXXXX'],
+  T: ['XXXXXX','XXXXXX','..XX..','..XX..','..XX..','..XX..','..XX..','..XX..','..XX..','..XX..','..XX..'],
+  K: ['XX..XX','XX..XX','XX.XX.','XX.XX.','XXXX..','XXXX..','XXXX..','XX.XX.','XX.XX.','XX..XX','XX..XX'],
+  I: ['XX','XX','XX','XX','XX','XX','XX','XX','XX','XX','XX'],
+  '>': ['XX........','XXXX......','XXXXXX....','XXXXXXXX..','XXXXXXXXXX','XXXXXXXXXX','XXXXXXXX..','XXXXXX....','XXXX......','XX........']
+};
+function mkGlyph(ch, color, x, y, d) {
+  const g = GLYPH[ch], gi = [], gj = [];
+  g.forEach((row, j) => [...row].forEach((c, i) => { if (c === 'X') { gi.push(i); gj.push(j); } }));
+  const b = mkBody(color, gi, gj, d);
+  b.grp = 1; b.smooth = ch === '>' ? 7 : 1;
+  const px = gi.map(i => x + (i + 0.5) * d), py = gj.map(j => y + (j + 0.5) * d);
+  addBody(b, px, py);
+  b.anchor = { x: x + (b.mi + 0.5) * d, y: y + (b.mj + 0.5) * d };
+  return b;
+}
+function menu() {
+  removeBodies(new Set(bodies));
+  state = 'menu'; tasks = []; nextBody = null; menuN = 0; menuT = 0.2; cov.fill(0);
+  const d = 6.2, word = 'GALARETKI', cols = ['Z', 'L', 'O', 'S', 'I', 'J', 'T', 'Z', 'L'];
+  let tw = -d; for (const c of word) tw += (GLYPH[c][0].length + 1) * d;
+  let x = (W - tw) / 2;
+  [...word].forEach((c, i) => {
+    const b = mkGlyph(c, cols[i], x, 3.1 * C, d);
+    x += (GLYPH[c][0].length + 1) * d;
+    for (let k = b.s; k < b.s + b.n; k++) { Y[k] -= 170 + i * 22; PY[k] = SY[k] = Y[k]; }
+  });
+  playBtn = mkGlyph('>', 'S', W / 2 - 35, 7 * C, 8);
+  for (let k = playBtn.s; k < playBtn.s + playBtn.n; k++) { Y[k] += 60; PY[k] = SY[k] = Y[k]; }
+}
+function menuStep(dt) {
+  menuT -= dt;
+  if (menuT < 0 && menuN < 15) {
+    menuT = 0.42; menuN++;
+    const type = TYPES[(menuN * 3 + ((Math.random() * 3) | 0)) % 7], n = SHAPES[type].n;
+    const b = mkPiece(type, rnd(n / 2 * C + 4, W - n / 2 * C - 4), -2.2 * C, (Math.random() * 4) | 0);
+    b.menu = true;
+  }
+}
+
+/* --- krok logiki --- */
+function step(dt) {
+  T += dt;
+  for (let i = 0; i < tasks.length; i++) if (tasks[i].t <= T) { const f = tasks[i].f; tasks.splice(i--, 1); f(); }
+
+  if (state === 'menu') menuStep(dt);
+  if (state === 'play') {
+    if (spawnT >= 0 && (spawnT -= dt) < 0) spawn();
+    if (A.b) {
+      if (keys.dir) {
+        keys.das -= dt;
+        if (keys.das <= 0) { move(keys.dir); keys.das = 0.045; }
+      }
+      else if (ms.steer && !grab) followMouse(dt);
+      A.soft = keys.d || softPtr;
+      const tgt = A.rot * HPI, dA = tgt - A.ang;
+      A.ang += clamp(dA, -17 * dt, 17 * dt);
+      A.b.sup = false;
+    }
+  }
+
+  for (const b of bodies) {
+    b.hit = 0; if (b.fresh > 0) b.fresh -= dt;
+    if (b.doomed) {
+      b.doomed += dt;
+      const p = Math.min(1, b.doomed / 0.24), e = p * p * (3 - 2 * p);
+      b.gx = 1 + 0.2 * e; b.gy = 1 - 0.62 * e;
+    }
+    if (b.rf !== b.rfT) {
+      b.rf += clamp(b.rfT - b.rf, -2.6 * dt, 0.6 * dt);
+      const r = b.d * 0.5 * b.rf; for (let i = b.s; i < b.s + b.n; i++) RR[i] = r;
+    }
+  }
+  SX.set(X.subarray(0, N)); SY.set(Y.subarray(0, N));
+  for (let k = 0; k < SUB; k++) substep();
+
+  // dźwięk i krople od zderzeń
+  for (const b of bodies) {
+    if (b.hit > 110 && T - b.lastHit > 0.13 && !b.doomed) {
+      b.lastHit = T;
+      SFX.thud(clamp(b.hit / 1500, 0.06, 1), b.n / 36, (b.hitX - W / 2) / W);
+      if (b.hit > 700) for (let k = 0; k < 4; k++) drop(b.hitX + rnd(-12, 12), b.hitY, rnd(-160, 160), rnd(-240, -60), rnd(1.2, 2.6), b.type, 0);
+    }
+  }
+
+  if (state === 'play') {
+    const b = A.b;
+    if (b) {
+      const vt = A.soft ? Math.max(A.speed * 5, 15 * C) : A.speed;
+      if (b.sup) A.lock += dt; else if (A.lock > 0) A.lock = Math.max(0, A.lock - dt * 0.5);
+      if (b.vy < vt * 0.15) A.stuck += dt; else A.stuck = 0;
+      const px = b.x + Math.cos(A.ang) * b.ox - Math.sin(A.ang) * b.oy;
+      if (Math.abs(px - pivotX(A.col)) > C * 0.6) {
+        if ((A.off += dt) > 0.3) { A.col = clamp(Math.round(px / C - SHAPES[A.type].n / 2), -1, COLS - 1); A.off = 0; }
+      } else A.off = 0;
+      if (A.drop ? (b.sup || A.stuck > 0.25) : (A.lock > (A.soft ? 0.18 : 0.42) || A.stuck > 0.9)) lockPiece();
+    }
+    // rzędy: 30 razy na sekundę w zupełności wystarcza
+    const chk = (covT += dt) >= 1 / 30 - 1e-6, cdt = covT;
+    if (chk) { covT = 0; coverage(); }
+    if (!clearing) {
+      if (chk) {
+        const bands = findBands();
+        if (bands.length) { if ((pend += cdt) > 0.15) { pend = 0; doClear(bands); } } else pend = 0;
+      }
+      let hi = false;
+      for (const q of bodies) if (!q.active && !q.grp && q.y < 0.2 * C && Math.abs(q.vy) < 60) hi = true;
+      overT = hi ? overT + dt : 0;
+      if (overT > 1) gameOver();
+    }
+  }
+  if (grab) {
+    SFX.stretch(Math.hypot(grab.b.vx, grab.b.vy) / 260 + Math.abs(grab.tug - (grab.pt || 0)) * 0.5, grab.tug);
+    grab.pt = grab.tug;
+    if (grab.tug > C * 2.3) endGrab(true);
+  } else SFX.stretch(0, 0);
+
+  if (hint.on && state === 'play') hintStep(dt);
+  stepDrops(dt);
+  shake *= Math.exp(-9 * dt);
+  for (let i = 0; i < flashBands.length; i++) if ((flashBands[i].t += dt) > 0.6) flashBands.splice(i--, 1);
+  hudVel += (-hudKick * 380 - hudVel * 13) * dt; hudKick += hudVel * dt;
+  shown += (score - shown) * (1 - Math.exp(-9 * dt)); if (score - shown < 0.6) shown = score;
+}
+
+/* ============================================================
+   KROPLE
+   ============================================================ */
+const drops = [], MAXD = 520;
+function drop(x, y, vx, vy, r, c, front) {
+  if (drops.length >= MAXD) drops.shift();
+  drops.push({ x, y, vx, vy, r, c, front, t: 0, life: rnd(1.1, 2.2), stuck: 0, sx: 1, a: 0 });
+}
+function burst(b, per, k) {
+  const n = Math.round(per * (b.cells || Math.max(1, b.n / 9)) * (REDUCED ? 0.5 : 1));
+  for (let q = 0; q < n; q++) {
+    const i = b.s + ((Math.random() * b.n) | 0), a = rnd(0, 6.283), v = rnd(60, 430) * k;
+    const big = Math.random();
+    drop(X[i], Y[i], Math.cos(a) * v * 1.15, Math.sin(a) * v - 130 * k, big < 0.18 ? rnd(4.5, 7) : big < 0.55 ? rnd(2.4, 4.2) : rnd(1, 2.2), b.type, Math.random() < 0.55 ? 1 : 0);
+  }
+}
+function specks(b, n) {
+  let y = -1e9; for (let i = b.s; i < b.s + b.n; i++) y = Math.max(y, Y[i]);
+  for (let q = 0; q < n; q++) { const s = q % 2 ? 1 : -1; drop(b.x + s * rnd(10, 48), y, s * rnd(60, 300), rnd(-260, -40), rnd(1.1, 3), b.type, 0); }
+}
+function stepDrops(dt) {
+  for (let i = 0; i < drops.length; i++) {
+    const p = drops[i]; p.t += dt;
+    if (p.t > p.life + (p.stuck ? 0.9 : 0) || p.y > H + 160) { drops[i] = drops[drops.length - 1]; drops.pop(); i--; continue; }
+    if (p.stuck) { p.vy = Math.min(p.vy + 6 * dt, 14); p.y += p.vy * dt; continue; }
+    p.vy += 1250 * dt; p.vx *= 1 - 0.8 * dt;
+    p.x += p.vx * dt; p.y += p.vy * dt;
+    if (!p.front) {
+      if (p.x < p.r) { p.x = p.r; p.stuck = 1; p.vy = 0; p.a = 0; }
+      else if (p.x > W - p.r) { p.x = W - p.r; p.stuck = 1; p.vy = 0; p.a = 0; }
+      else if (p.y > H - p.r * 0.5) { p.y = H - p.r * 0.5; p.stuck = 2; p.vy = 0; }
+      if (p.stuck === 2) p.vy = -1e-9;
+    }
+  }
+}
+
+/* ============================================================
+   DŹWIĘK: pełna synteza Web Audio
+   ============================================================ */
+const SFX = (() => {
+  let ac = null, out, wet, noise, loopF, loopG, muted = false, lastN = 0, cnt = 0;
+  function init() {
+    if (ac) { if (ac.state !== 'running') ac.resume(); return; }
+    const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
+    ac = new AC();
+    const comp = ac.createDynamicsCompressor(); comp.threshold.value = -9; comp.ratio.value = 6; comp.attack.value = 0.002; comp.release.value = 0.16;
+    out = ac.createGain(); out.gain.value = 2.4; out.connect(comp); comp.connect(ac.destination);
+    // krótki, miękki pogłos
+    const len = (ac.sampleRate * 0.5) | 0, ir = ac.createBuffer(2, len, ac.sampleRate);
+    for (let ch = 0; ch < 2; ch++) { const d = ir.getChannelData(ch); let lp = 0; for (let i = 0; i < len; i++) { lp += ((Math.random() * 2 - 1) - lp) * 0.35; d[i] = lp * Math.pow(1 - i / len, 3.4); } }
+    const cv = ac.createConvolver(); cv.buffer = ir; wet = ac.createGain(); wet.gain.value = 0.32; wet.connect(cv); cv.connect(out);
+    noise = ac.createBuffer(1, ac.sampleRate, ac.sampleRate);
+    const nd = noise.getChannelData(0); for (let i = 0; i < nd.length; i++) nd[i] = Math.random() * 2 - 1;
+    // ciągły pisk gumy podczas ściskania
+    const src = ac.createBufferSource(); src.buffer = noise; src.loop = true;
+    loopF = ac.createBiquadFilter(); loopF.type = 'bandpass'; loopF.Q.value = 11; loopF.frequency.value = 400;
+    loopG = ac.createGain(); loopG.gain.value = 0; src.connect(loopF); loopF.connect(loopG); loopG.connect(out); src.start();
+  }
+  const ok = () => {
+    if (!ac || muted || ac.state !== 'running') return false;
+    const t = ac.currentTime; if (t - lastN > 0.05) { lastN = t; cnt = 0; }
+    return ++cnt < 9;
+  };
+  function bus(v, pan, send = 0.5) {
+    const g = ac.createGain(); let e = g;
+    if (ac.createStereoPanner) { const p = ac.createStereoPanner(); p.pan.value = clamp(pan || 0, -0.7, 0.7); g.connect(p); e = p; }
+    e.connect(out); const s = ac.createGain(); s.gain.value = send; e.connect(s); s.connect(wet);
+    g.gain.value = v; return g;
+  }
+  // obwiednia: szybki atak, miękkie wybrzmienie, bez trzasku na końcu
+  function env(p, t0, dur, v, att) {
+    p.setValueAtTime(0, t0); p.linearRampToValueAtTime(v, t0 + att);
+    p.exponentialRampToValueAtTime(v * 0.03, t0 + dur); p.linearRampToValueAtTime(0, t0 + dur + 0.018);
+  }
+  function osc(dst, type, f0, f1, t0, dur, v, att = 0.004) {
+    const o = ac.createOscillator(), g = ac.createGain(); o.type = type;
+    o.frequency.setValueAtTime(f0, t0); o.frequency.exponentialRampToValueAtTime(Math.max(20, f1), t0 + dur);
+    env(g.gain, t0, dur, v, att);
+    o.connect(g); g.connect(dst); o.start(t0); o.stop(t0 + dur + 0.02); return o;
+  }
+  function hiss(dst, type, f0, f1, q, t0, dur, v, att = 0.004) {
+    const s = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain();
+    s.buffer = noise; f.type = type; f.Q.value = q;
+    f.frequency.setValueAtTime(f0, t0); f.frequency.exponentialRampToValueAtTime(f1, t0 + dur);
+    env(g.gain, t0, dur, v, att);
+    s.connect(f); f.connect(g); g.connect(dst); s.start(t0, Math.random() * 0.6); s.stop(t0 + dur + 0.02);
+  }
+  const SCALE = [0, 2, 4, 7, 9, 12, 14, 16, 19, 21, 24];
+  return {
+    init,
+    toggle() { muted = !muted; if (out) out.gain.setTargetAtTime(muted ? 0 : 2.4, ac.currentTime, 0.02); },
+    // gumowe odbicie: opadający ton + drganie + mokry plask
+    thud(v, size, pan) {
+      if (!ok()) return; const t = ac.currentTime, b = bus(0.8 * Math.pow(v, 0.6), pan, 0.35);
+      const f = rnd(0.88, 1.14) * (size < 0.6 ? 1.5 : 1) * (150 + 60 * v);
+      const o = osc(b, 'sine', f * 1.9, f * 0.55, t, 0.13 + 0.1 * v, 0.9);
+      const l = ac.createOscillator(), lg = ac.createGain(); l.frequency.value = rnd(22, 34); lg.gain.value = f * 0.22; l.connect(lg); lg.connect(o.frequency); l.start(t); l.stop(t + 0.3);
+      hiss(b, 'lowpass', 900 + 1600 * v, 180, 1, t, 0.07 + 0.05 * v, 0.5);
+    },
+    tick(dir) { if (!ok()) return; const t = ac.currentTime, b = bus(0.34, dir * 0.15, 0.2); osc(b, 'triangle', 520, 300, t, 0.045, 0.8, 0.002); },
+    twist() { if (!ok()) return; const t = ac.currentTime, b = bus(0.4, 0, 0.35); osc(b, 'sine', 240, 560, t, 0.1, 0.8, 0.01); hiss(b, 'bandpass', 700, 1700, 7, t, 0.09, 0.9, 0.02); },
+    whoosh() { if (!ok()) return; const t = ac.currentTime, b = bus(0.3, 0, 0.3); hiss(b, 'bandpass', 500, 1500, 1.4, t, 0.16, 0.7, 0.05); },
+    squelch(v) {
+      if (!ok()) return; const t = ac.currentTime, b = bus(v, 0, 0.3);
+      hiss(b, 'bandpass', 380, 1500, 8, t, 0.09, 1, 0.015); hiss(b, 'bandpass', 1300, 420, 9, t + 0.06, 0.11, 0.9, 0.02);
+      osc(b, 'sine', 150, 95, t, 0.12, 0.45);
+    },
+    plop(v) { if (!ok()) return; const t = ac.currentTime, b = bus(v * 0.7, 0, 0.45); osc(b, 'sine', 180, 620, t, 0.07, 0.9, 0.006); hiss(b, 'bandpass', 900, 2200, 5, t, 0.05, 0.5); },
+    // pękający bąbelek: szybki wzrost tonu + trzask błony
+    pop(k, v, pan) {
+      if (!ok()) return; const t = ac.currentTime + rnd(0, 0.008), b = bus(v, pan, 0.6);
+      const f = 300 * Math.pow(2, SCALE[Math.min(10, (k * 11) | 0)] / 12) * rnd(0.985, 1.015);
+      osc(b, 'sine', f, f * 2.7, t, 0.055, 0.85, 0.003);
+      osc(b, 'sine', f * 2.7, f * 2.4, t + 0.045, 0.06, 0.22, 0.004);
+      hiss(b, 'highpass', 2600, 5200, 0.7, t, 0.018, 0.55, 0.001);
+    },
+    crush(n) {
+      if (!ok()) return; const t = ac.currentTime, b = bus(0.62, 0, 0.5);
+      osc(b, 'sine', 95 + n * 8, 42, t, 0.42, 0.8, 0.03);
+      hiss(b, 'bandpass', 240, 1900, 5, t, 0.27, 0.8, 0.12);
+      hiss(b, 'lowpass', 1400, 200, 1, t + 0.25, 0.22, 0.7);
+    },
+    fall() { if (!ok()) return; const t = ac.currentTime, b = bus(0.34, 0, 0.6); osc(b, 'triangle', 330, 62, t, 0.75, 0.6, 0.02); osc(b, 'sine', 220, 45, t + 0.05, 0.8, 0.6, 0.02); },
+    stretch(v, tug) {
+      if (!ac) return; const t = ac.currentTime;
+      loopG.gain.setTargetAtTime(muted || paused ? 0 : clamp(v, 0, 1) * 0.6, t, v ? 0.03 : 0.05);
+      loopF.frequency.setTargetAtTime(330 + tug * 13, t, 0.03);
+    },
+    suspend(p) { if (ac) p ? ac.suspend() : ac.resume(); }
+  };
+})();
+
+/* ============================================================
+   RENDER
+   ============================================================ */
+const st = document.getElementById('st'), sa = document.getElementById('sa'), cv = document.getElementById('c'), main = cv.getContext('2d', { alpha: false });
+let ctx = main;
+let scale = 1, OX = 0, OY = 0, bg = null, bgOld = null, bgT = 0;
+let CX = 0, FX = 0, cssS = 1;        // początek płótna gry na tle, plansza na tle, skala w pikselach CSS
+let dirty = true, imgKey = 1, budget = 0, alpha = 1;
+// Poziomy jakości: 0 pełna ... 3 najlżejsza. Zmniejsza się sama, gdy klatki nie nadążają
+const QDPR = [2, 1.5, 1, 1], QSC = [3, 2.2, 1.5, 1.05];
+let Q = 0;
+function softwareGL() {             // brak akceleracji (częste na Linuksie): od razu lżejszy tryb
+  try {
+    const g = document.createElement('canvas').getContext('webgl', { failIfMajorPerformanceCaveat: true });
+    if (!g) return true;
+    const e = g.getExtension('WEBGL_debug_renderer_info'), r = String(g.getParameter(e ? e.UNMASKED_RENDERER_WEBGL : g.RENDERER));
+    const x = g.getExtension('WEBGL_lose_context'); if (x) x.loseContext();
+    return /swiftshader|llvmpipe|softpipe|software/i.test(r);
+  } catch (_) { return false; }
+}
+const FONT = '"Arial Black","Helvetica Neue","Segoe UI Black",Inter,system-ui,sans-serif';
+
+const hex = c => [parseInt(c.slice(1, 3), 16), parseInt(c.slice(3, 5), 16), parseInt(c.slice(5, 7), 16)];
+const mix = (a, b, t) => a.map((v, i) => Math.round(v + (b[i] - v) * t));
+const css = (c, a = 1) => `rgba(${c[0]},${c[1]},${c[2]},${a})`;
+/* --- motywy: jasny (domyślny) i ciemny --- */
+const THEMES = {
+  light: {
+    meta: '#ffe3d3',
+    sky: ['#ffe3d3', '#f7d6ea', '#dcd6fa', '#c3e8f7'],
+    blobs: ['255,214,150', '255,160,205', '150,232,214', '160,196,255', '255,255,255'], blobA: 0.55,
+    shadow: 'rgba(128,82,150,0.24)', frame: 'rgba(255,255,255,0.88)',
+    pane: ['rgba(255,247,241,0.66)', 'rgba(252,238,250,0.55)', 'rgba(232,242,255,0.6)'],
+    studS: 'rgba(146,100,180,0.15)', studF: 'rgba(255,255,255,0.56)', studL: 'rgba(146,100,180,0.2)',
+    soap: 0.6, bar: '150,95,180', barFull: '#ff4f9a',
+    ink: '#6a3d7d', inkLine: 'rgba(255,255,255,0.9)', veil: 'rgba(250,232,244,0.68)'
+  },
+  dark: {
+    meta: '#2b1a3f',
+    sky: ['#2e1b40', '#251740', '#1a1740', '#12263f'],
+    blobs: ['255,150,90', '255,80,165', '60,210,190', '90,130,255', '190,130,255'], blobA: 0.2,
+    shadow: 'rgba(6,2,18,0.6)', frame: 'rgba(206,180,255,0.42)',
+    pane: ['rgba(255,226,246,0.10)', 'rgba(222,200,255,0.08)', 'rgba(190,214,255,0.10)'],
+    studS: 'rgba(8,3,22,0.32)', studF: 'rgba(222,200,255,0.075)', studL: 'rgba(222,200,255,0.12)',
+    soap: 0.2, bar: '206,170,250', barFull: '#ff6fb2',
+    ink: '#f3e4ff', inkLine: 'rgba(78,44,120,0.9)', veil: 'rgba(24,14,44,0.7)'
+  }
+};
+let dark = false, TH = THEMES.light, PAL = null;
+function sprite(size, f) { const c = document.createElement('canvas'); c.width = c.height = size; f(c.getContext('2d'), size); return c; }
+const mkPal = dk_ => Object.fromEntries(TYPES.map(t => {
+  const c = hex(COLOR[t]), lum = (c[0] * 0.3 + c[1] * 0.59 + c[2] * 0.11) / 255;
+  const lt = mix(c, [255, 255, 255], 0.42), dk = mix(c, [6, 7, 12], 0.5), ln = mix(c, [7, 8, 11], 0.8);
+  return [t, {
+    base: css(c, dk_ ? 0.9 : 0.84), raw: css(c), line: css(ln), edge: css(dk, 0.5), edge2: css(dk, 0.34),
+    rim: css(lt, 0.62), ghost: dk_ ? css(mix(c, [255, 255, 255], 0.45), 0.85) : css(mix(c, [60, 20, 80], 0.2), 0.7), ghostF: css(c, dk_ ? 0.2 : 0.13),
+    // rozproszenie światła wewnątrz komórki
+    glow: sprite(96, (g, s) => { const r = g.createRadialGradient(s * .54, s * .6, 0, s * .5, s * .5, s * .5); r.addColorStop(0, css(mix(c, [255, 255, 255], lum > 0.6 ? 0.42 : 0.3), 0.62)); r.addColorStop(0.55, css(mix(c, [255, 255, 255], 0.12), 0.22)); r.addColorStop(1, css(c, 0)); g.fillStyle = r; g.fillRect(0, 0, s, s); }),
+    // kolorowe światło rzucone na płytkę
+    cast: sprite(96, (g, s) => { const r = g.createRadialGradient(s / 2, s / 2, 0, s / 2, s / 2, s / 2); r.addColorStop(0, css(c, dk_ ? 0.36 : 0.24)); r.addColorStop(0.5, css(c, dk_ ? 0.14 : 0.085)); r.addColorStop(1, css(c, 0)); g.fillStyle = r; g.fillRect(0, 0, s, s); }),
+    drop: sprite(64, (g, s) => {
+      const r = g.createRadialGradient(37, 40, 2, 32, 32, 25); r.addColorStop(0, css(lt)); r.addColorStop(0.55, css(c)); r.addColorStop(1, css(mix(c, [6, 7, 12], 0.28)));
+      g.beginPath(); g.arc(32, 32, 25, 0, 7); g.fillStyle = r; g.fill(); g.lineWidth = 4.5; g.strokeStyle = css(ln, 0.95); g.stroke();
+      g.beginPath(); g.ellipse(24, 21, 8, 5, -0.7, 0, 7); g.fillStyle = '#fff'; g.fill();
+    })
+  }];
+}));
+const PALS = { light: mkPal(false), dark: mkPal(true) };
+PAL = PALS.light;
+const BUB = sprite(48, (g, s) => {
+  const r = g.createRadialGradient(24, 24, 6, 24, 24, 21);
+  r.addColorStop(0, 'rgba(255,255,255,0.05)'); r.addColorStop(0.72, 'rgba(255,255,255,0.10)'); r.addColorStop(0.92, 'rgba(255,255,255,0.55)'); r.addColorStop(1, 'rgba(255,255,255,0)');
+  g.fillStyle = r; g.fillRect(0, 0, s, s);
+  g.beginPath(); g.arc(24, 24, 20.5, 0.4, 2.4); g.lineWidth = 2.5; g.strokeStyle = 'rgba(0,0,0,0.28)'; g.stroke();
+  g.beginPath(); g.ellipse(17, 16, 5, 3.4, -0.7, 0, 7); g.fillStyle = 'rgba(255,255,255,0.95)'; g.fill();
+});
+
+// guzek płytki widziany przez żel
+const STUD = sprite(64, g => {
+  g.lineWidth = 4; g.strokeStyle = 'rgba(0,0,0,0.30)'; g.beginPath(); g.arc(33, 34, 21, 0, 7); g.stroke();
+  g.lineWidth = 2.5; g.strokeStyle = 'rgba(255,255,255,0.34)'; g.beginPath(); g.arc(32, 31, 21, Math.PI * 0.95, Math.PI * 1.75); g.stroke();
+});
+
+let lastSize = '';
+function resize(force) {
+  const r = st.getBoundingClientRect(), vw = Math.max(200, r.width), vh = Math.max(200, r.height), cs = getComputedStyle(sa);
+  const it = parseFloat(cs.paddingTop) || 0, ir = parseFloat(cs.paddingRight) || 0, ib = parseFloat(cs.paddingBottom) || 0, il = parseFloat(cs.paddingLeft) || 0;
+  const key = [vw, vh, it, ir, ib, il, devicePixelRatio].join();
+  if (!force && key === lastSize) return;
+  lastSize = key;
+  cssS = Math.min((vw - il - ir) / (W + PAD * 2), (vh - it - ib) / (H + HUD + PAD));
+  const dpr = Math.min(devicePixelRatio || 1, QDPR[Q], QSC[Q] / cssS), fw = Math.round(vw * dpr), fh = Math.round(vh * dpr);
+  scale = cssS * dpr;
+  FX = Math.round(((il + (vw - il - ir) / 2) * dpr) - W * scale / 2);
+  OY = Math.round((it + (vh - it - ib - (H + HUD + PAD) * cssS) / 2 + HUD * cssS) * dpr);
+  // w lżejszym trybie płótno gry obejmuje tylko okolice planszy; reszta tła jest nieruchoma
+  const m = 5 * C * scale, x1 = Q ? Math.min(fw, Math.ceil(FX + W * scale + m)) : fw;
+  CX = Q ? Math.max(0, Math.floor(FX - m)) : 0; OX = FX - CX;
+  cv.width = x1 - CX; cv.height = fh;
+  cv.style.left = CX / dpr + 'px'; cv.style.width = cv.width / dpr + 'px'; cv.style.height = fh / dpr + 'px';
+  dropBG(); paintBG(fw, fh); placeUI(vw);
+  tstep = Math.max(C * 0.8, 22 / cssS); imgKey++; dirty = true;
+}
+function dropBG() { if (bgOld) { bgOld.remove(); bgOld = null; } }
+// Przyciski: róg ekranu, a gdy obok planszy brak miejsca - prawy koniec paska z wynikiem (w trakcie gry zostaje sama pauza)
+function placeUI(vw) {
+  const k = scale / cssS, side = vw - FX / k - W * cssS, u = cssS, st = ui.style, wide = side >= 76;
+  ui.classList.toggle('wide', wide);
+  if (wide) {
+    st.setProperty('--s', '44px');
+    st.top = 'max(16px, env(safe-area-inset-top))'; st.right = 'max(16px, env(safe-area-inset-right))';
+    nextShift = 0;
+  } else {
+    const s = Math.floor(clamp(HUD * u * 0.62, 34, 46));
+    st.setProperty('--s', s + 'px');
+    st.top = Math.max(1, OY / k - (HUD + 7) * 0.5 * u - s / 2) + 'px'; st.right = Math.max(2, side - 4) + 'px';
+    nextShift = s / u + 6;
+  }
+  if (nextBody) nextBody.anchor.x = nextX();
+}
+// Niebo i mleczna płytka w kolorach motywu (rysowane raz)
+function paintBG(w_, h_) {
+  const old = bg;
+  bg = document.createElement('canvas'); bg.width = w_ || old.width; bg.height = h_ || old.height;
+  st.insertBefore(bg, st.firstChild); if (old && old !== bgOld) old.remove();
+  const g = bg.getContext('2d'), w = bg.width, hh = bg.height;
+  const sky = g.createLinearGradient(0, 0, w * 0.3, hh);
+  [0, 0.45, 0.75, 1].forEach((p, i) => sky.addColorStop(p, TH.sky[i]));
+  g.fillStyle = sky; g.fillRect(0, 0, w, hh);
+  const big = Math.max(w, hh);
+  for (const [x, y, r, i] of [[0.08, 0.16, 0.34, 0], [0.94, 0.3, 0.3, 1], [0.05, 0.82, 0.36, 2], [0.92, 0.92, 0.32, 3], [0.55, 0.02, 0.28, 4]]) {
+    const c = TH.blobs[i];
+    const q = g.createRadialGradient(x * w, y * hh, 0, x * w, y * hh, r * big);
+    q.addColorStop(0, `rgba(${c},${TH.blobA})`); q.addColorStop(1, `rgba(${c},0)`); g.fillStyle = q; g.fillRect(0, 0, w, hh);
+  }
+  if (Q) drawSoap(g, w, hh);      // lżejszy tryb: bańki nieruchome, część tła
+  g.setTransform(scale, 0, 0, scale, FX, OY);
+  g.shadowColor = TH.shadow; g.shadowBlur = 30 * scale; g.shadowOffsetY = 9 * scale;
+  g.lineWidth = 7; g.strokeStyle = TH.frame; g.beginPath(); rr(g, -3.5, -3.5, W + 7, H + 7, 17); g.stroke();
+  g.shadowColor = 'transparent';
+  const pane = g.createLinearGradient(0, 0, 0, H);
+  [0, 0.55, 1].forEach((p, i) => pane.addColorStop(p, TH.pane[i]));
+  g.fillStyle = pane; g.beginPath(); rr(g, 0, 0, W, H, 14); g.fill();
+  g.save(); g.clip();
+  for (let j = 0; j < ROWS; j++) for (let i = 0; i < COLS; i++) {
+    const x = (i + .5) * C, y = (j + .5) * C, r = C * 0.27;
+    g.fillStyle = TH.studS; g.beginPath(); g.arc(x + 0.8, y + 1.8, r + 0.4, 0, 7); g.fill();
+    g.fillStyle = TH.studF; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill();
+    g.lineWidth = 1; g.strokeStyle = TH.studL; g.beginPath(); g.arc(x, y, r - 0.4, Math.PI * 0.05, Math.PI * 0.85); g.stroke();
+  }
+  g.restore();
+}
+// leniwie unoszące się bańki w tle
+const SOAP = sprite(96, g => {
+  const q = g.createRadialGradient(48, 48, 18, 48, 48, 45);
+  q.addColorStop(0, 'rgba(255,255,255,0.04)'); q.addColorStop(0.82, 'rgba(255,255,255,0.35)'); q.addColorStop(0.95, 'rgba(255,255,255,0.95)'); q.addColorStop(1, 'rgba(255,255,255,0)');
+  g.fillStyle = q; g.fillRect(0, 0, 96, 96);
+  g.beginPath(); g.arc(48, 48, 43, 0.3, 2.2); g.lineWidth = 2.5; g.strokeStyle = 'rgba(170,120,210,0.45)'; g.stroke();
+  g.beginPath(); g.ellipse(32, 30, 10, 6, -0.7, 0, 7); g.fillStyle = '#fff'; g.fill();
+});
+const soap = Array.from({ length: 16 }, (_, i) => ({ x: (i * 0.618 + 0.07) % 1, y: Math.random(), r: rnd(7, 26), v: rnd(0.008, 0.022), p: rnd(0, 7) }));
+function drawSoap(ctx, w, hh) {
+  const t = REDUCED || Q ? 0 : performance.now() / 1000;
+  ctx.globalAlpha = TH.soap;
+  for (const q of soap) {
+    const r = q.r * scale, y = (((q.y - t * q.v) % 1) + 1) % 1 * (hh + 2 * r) - r, x = q.x * w + Math.sin(t * 0.5 + q.p) * 12 * scale;
+    ctx.drawImage(SOAP, x - r, y - r, r * 2, r * 2);
+  }
+  ctx.globalAlpha = 1;
+}
+function rr(g, x, y, w, hh, r) { g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + hh, r); g.arcTo(x + w, y + hh, x, y + hh, r); g.arcTo(x, y + hh, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath(); }
+
+function bodyPath(b, P) {
+  const p = new Path2D();
+  for (const [f, t] of b.loops) {
+    let ax = P[(t - 1) * 2], ay = P[(t - 1) * 2 + 1], bx = P[f * 2], by = P[f * 2 + 1];
+    p.moveTo((ax + bx) / 2, (ay + by) / 2);
+    for (let k = f; k < t; k++) {
+      const l = k + 1 < t ? k + 1 : f; ax = P[k * 2]; ay = P[k * 2 + 1]; bx = P[l * 2]; by = P[l * 2 + 1];
+      p.quadraticCurveTo(ax, ay, (ax + bx) / 2, (ay + by) / 2);
+    }
+    p.closePath();
+  }
+  return p;
+}
+
+// Refleks: odcinek krzywej równoległej do krawędzi, pomiędzy ułamkami długości a..b
+const hx = new Float64Array(256), hy = new Float64Array(256), hl = new Float64Array(256);
+function strokeRun(n, a, b, w) {
+  const L = hl[n - 1], s = a * L, e = b * L;
+  let started = false; ctx.beginPath();
+  for (let k = 0; k < n - 1; k++) {
+    if (hl[k + 1] < s || hl[k] > e) continue;
+    const d = hl[k + 1] - hl[k] || 1, u = clamp((s - hl[k]) / d, 0, 1), v = clamp((e - hl[k]) / d, 0, 1);
+    if (!started) { ctx.moveTo(hx[k] + (hx[k + 1] - hx[k]) * u, hy[k] + (hy[k + 1] - hy[k]) * u); started = true; }
+    ctx.lineTo(hx[k] + (hx[k + 1] - hx[k]) * v, hy[k] + (hy[k + 1] - hy[k]) * v);
+  }
+  ctx.lineWidth = w; ctx.stroke();
+}
+function glints(b, P, sc) {
+  const [f, t] = b.loops[0], n = t - f; if (n > 250) return;
+  const nx = glints.nx || (glints.nx = new Float64Array(256)), ny = glints.ny || (glints.ny = new Float64Array(256));
+  for (let k = 0; k < n; k++) {
+    const p = f + (k + n - 1) % n, q = f + (k + 1) % n;
+    const dx = P[q * 2] - P[p * 2], dy = P[q * 2 + 1] - P[p * 2 + 1], l = Math.hypot(dx, dy) || 1;
+    nx[k] = dy / l; ny[k] = -dx / l;
+  }
+  const pass = (lx, ly, thr, inset, minL, draw) => {
+    const on = k => nx[k % n] * lx + ny[k % n] * ly > thr;
+    let st = 0; while (st < n && on(st)) st++;
+    if (st === n) return;
+    for (let k = st; k < st + n; k++) {
+      if (!on(k)) continue;
+      let m = 0;
+      while (on(k) && m < 250) {
+        const i = f + k % n; hx[m] = P[i * 2] - nx[k % n] * inset; hy[m] = P[i * 2 + 1] - ny[k % n] * inset;
+        hl[m] = m ? hl[m - 1] + Math.hypot(hx[m] - hx[m - 1], hy[m] - hy[m - 1]) : 0; m++; k++;
+      }
+      if (m > 1 && hl[m - 1] > minL) draw(m, hl[m - 1]);
+    }
+  };
+  ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  // cienka poświata od dołu
+  ctx.strokeStyle = 'rgba(255,255,255,0.26)';
+  pass(0.35, 0.94, 0.72, 5.2 * sc, 14 * sc, m => strokeRun(m, 0.14, 0.62, 1.7 * sc));
+  ctx.strokeStyle = 'rgba(255,255,255,0.5)';
+  pass(-1, 0, 0.86, 5.4 * sc, 15 * sc, m => strokeRun(m, 0.3, 0.72, 2 * sc));
+  // ostre białe refleksy od góry
+  ctx.strokeStyle = '#fff';
+  pass(-0.3, -0.954, 0.72, 6.6 * sc, 9 * sc, (m, L) => {
+    const cap = 3 * sc / L;
+    strokeRun(m, cap, Math.min(0.62, 40 * sc / L), 4.1 * sc);
+    if (L > 24 * sc) { const p = Math.min(0.62, 40 * sc / L) + 8 * sc / L; if (p < 0.96) strokeRun(m, p, p + 0.02, 4.1 * sc); }
+  });
+}
+
+function drawBody(b, time) {
+  const P = b.P, sc = b.d / D, pal = PAL[b.type], s = b.s;
+  contour(b, RX, RY, s, b.th, P);
+  const path = bodyPath(b, P);
+  ctx.fillStyle = pal.base; ctx.fill(path, 'evenodd');
+  ctx.save(); ctx.clip(path, 'evenodd');
+  if (b.cells) for (let k = 0; k < b.cells; k++) {
+    const o = s + k * 9, wx = Math.hypot(RX[o + 5] - RX[o + 3], RY[o + 5] - RY[o + 3]) / (2 * D), wy = Math.hypot(RX[o + 7] - RX[o + 1], RY[o + 7] - RY[o + 1]) / (2 * D);
+    const z = C * 1.24 * (wx + wy) * 0.5; ctx.drawImage(pal.glow, RX[o + 4] - z / 2, RY[o + 4] - z / 2 + sc, z, z);
+  }
+  if (b.cells && !b.grp) {
+    let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9;
+    for (let k = 0; k < P.length; k += 2) { const x = P[k], y = P[k + 1]; if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+    ctx.globalAlpha = 0.55;
+    for (let j = Math.max(0, (y0 / C) | 0); j < ROWS && j * C < y1; j++) for (let i = Math.max(0, (x0 / C) | 0); i < COLS && i * C < x1; i++) ctx.drawImage(STUD, i * C + 1.5, j * C + 2.5, C, C);
+    ctx.globalAlpha = 1;
+  }
+  ctx.lineJoin = 'round';
+  if (Q < 2) { ctx.strokeStyle = pal.edge2; ctx.lineWidth = 15 * sc; ctx.stroke(path); }
+  ctx.strokeStyle = pal.edge; ctx.lineWidth = 7.5 * sc; ctx.stroke(path);
+  ctx.translate(-2.1 * sc, -2.9 * sc); ctx.strokeStyle = pal.rim; ctx.lineWidth = 4.4 * sc; ctx.stroke(path);
+  ctx.translate(2.1 * sc, 2.9 * sc);
+  for (const q of b.bub) {
+    const w = time * q.s + q.p, x = RX[s + q.i] + q.ox + Math.sin(w) * 1.3 * sc, y = RY[s + q.i] + q.oy + Math.cos(w * 0.8) * 1.6 * sc, r = q.r * 1.15;
+    ctx.drawImage(BUB, x - r, y - r, r * 2, r * 2);
+  }
+  if (b.doomed) { ctx.fillStyle = `rgba(255,255,255,${0.75 * Math.min(1, b.doomed / 0.24) ** 2})`; ctx.fill(path); }
+  ctx.restore();
+  ctx.strokeStyle = pal.line; ctx.lineWidth = 2.7 * sc; ctx.lineJoin = 'round'; ctx.stroke(path);
+  glints(b, P, sc);
+}
+
+
+// Galaretka w spoczynku jest malowana raz do własnego obrazka i potem tylko wklejana.
+// To najdroższa część klatki, a w stosie prawie wszystko leży nieruchomo.
+function toImage(b, time) {
+  const P = b.P; contour(b, RX, RY, b.s, b.th, P);
+  let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9;
+  for (let k = 0; k < P.length; k += 2) { const x = P[k], y = P[k + 1]; if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+  const ix = Math.floor(OX + (x0 - 3) * scale), iy = Math.floor(OY + (y0 - 3) * scale);
+  const iw = Math.ceil(OX + (x1 + 3) * scale) - ix, ih = Math.ceil(OY + (y1 + 3) * scale) - iy;
+  let c = b.img;
+  if (!c || c.width < iw || c.height < ih) { c = b.img = document.createElement('canvas'); c.width = iw + 12; c.height = ih + 12; b.ig = c.getContext('2d'); }
+  const g = b.ig;
+  g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, c.width, c.height); g.setTransform(scale, 0, 0, scale, OX - ix, OY - iy);
+  ctx = g; drawBody(b, time); ctx = main;
+  b.ix = ix; b.iy = iy; b.iw = iw; b.ih = ih; b.iT = time;
+}
+function showBody(b, time, sx, sy) {
+  const s = b.s, n = b.n, r = b.ref || (b.ref = new Float32Array(n * 2)), tol = 0.35 / scale;
+  let same = b.key === imgKey && !b.doomed;
+  for (let k = 0; same && k < n; k++) if (Math.abs(RX[s + k] - r[k * 2]) > tol || Math.abs(RY[s + k] - r[k * 2 + 1]) > tol) same = false;
+  const mark = () => { for (let k = 0; k < n; k++) { r[k * 2] = RX[s + k]; r[k * 2 + 1] = RY[s + k]; } };
+  if (!same) { mark(); b.key = imgKey; b.still = 0; b.has = false; }
+  if (!same || ++b.still < 2) return drawBody(b, time);
+  // co chwilę odświeżenie, żeby pęcherzyki w środku dalej powoli pływały
+  if (!b.has || (Q < 2 && !REDUCED && budget > 0 && time - b.iT > 0.28)) { if (b.has) budget--; mark(); toImage(b, time); b.has = true; }
+  ctx.setTransform(1, 0, 0, 1, sx, sy);
+  ctx.drawImage(b.img, 0, 0, b.iw, b.ih, b.ix, b.iy, b.iw, b.ih);
+  ctx.setTransform(scale, 0, 0, scale, OX + sx, OY + sy);
+}
+
+// Kolorowe światło na płytce: malowane w małej rozdzielczości i rozciągane, bo i tak jest rozmyte
+const CK = 6, castC = document.createElement('canvas'), castG = castC.getContext('2d');
+castC.width = W / CK; castC.height = H / CK;
+function drawCast() {
+  castG.setTransform(1, 0, 0, 1, 0, 0); castG.clearRect(0, 0, castC.width, castC.height); castG.setTransform(1 / CK, 0, 0, 1 / CK, 0, 0);
+  const z = C * 2.7;
+  for (const b of bodies) if (b.cells && !b.grp) {
+    const im = PAL[b.type].cast;
+    for (let k = 0; k < b.cells; k++) { const o = b.s + k * 9 + 4; castG.drawImage(im, RX[o] - z / 2 + 5, RY[o] - z / 2 + 9, z, z); }
+  }
+  ctx.drawImage(castC, 0, 0, W, H);
+}
+
+function drawDrop(p) {
+  const pal = PAL[p.c], back = p.stuck ? 0 : (1 - alpha) * STEP, x = p.x - p.vx * back, y = p.y - p.vy * back;
+  let a = clamp((p.life + (p.stuck ? 0.9 : 0) - p.t) * 3, 0, 1);
+  if (Q && p.front) a *= clamp((4.6 * C - Math.max(-x, x - W)) / (1.4 * C), 0, 1);
+  if (a <= 0) return;
+  let sx = 1, sy = 1, rot = 0;
+  if (p.stuck === 1) { sx = 0.75; sy = 1.25 + p.vy * 0.05; }
+  else if (p.stuck === 2) { sx = 1.45; sy = 0.62; }
+  else { const v = Math.hypot(p.vx, p.vy); sx = 1 + Math.min(0.7, v / 900); sy = 1 / Math.sqrt(sx); rot = Math.atan2(p.vy, p.vx); }
+  const r = p.r * 1.28; ctx.globalAlpha = a;
+  if (rot) { ctx.save(); ctx.translate(x, y); ctx.rotate(rot); ctx.drawImage(pal.drop, -r * sx, -r * sy, 2 * r * sx, 2 * r * sy); ctx.restore(); }
+  else ctx.drawImage(pal.drop, x - r * sx, y - r * sy, 2 * r * sx, 2 * r * sy);
+}
+
+const gx_ = new Float64Array(64), gy_ = new Float64Array(64);
+let gP = new Float32Array(256);
+function drawGhost() {
+  const b = A.b; if (!b || A.drop) return;
+  const c = Math.cos(A.rot * HPI), s = Math.sin(A.rot * HPI), px = pivotX(A.col), py = pivotY();
+  let fall = 1e9, gx0 = 1e9, gx1 = -1e9;
+  for (let k = 0; k < b.n; k++) {
+    const x0 = b.qx[k] - b.ox, y0 = b.qy[k] - b.oy; gx_[k] = px + c * x0 - s * y0; gy_[k] = py + s * x0 + c * y0;
+    fall = Math.min(fall, H - R - gy_[k]); gx0 = Math.min(gx0, gx_[k]); gx1 = Math.max(gx1, gx_[k]);
+  }
+  const rad = D * 0.9;
+  for (let i = 0; i < N; i++) {
+    if (X[i] < gx0 - rad || X[i] > gx1 + rad) continue;
+    const q = bodies[BI[i]]; if (q.active || q.grp || q.doomed) continue;
+    for (let k = 0; k < b.n; k++) {
+      const dx = X[i] - gx_[k]; if (dx > rad || dx < -rad) continue;
+      const f = Y[i] - Math.sqrt(rad * rad - dx * dx) - gy_[k];
+      if (Y[i] > gy_[k] && f < fall) fall = f;
+    }
+  }
+  fall = Math.max(0, fall);
+  if (fall < C * 0.4) return;
+  for (let k = 0; k < b.n; k++) gy_[k] += fall;
+  contour(b, gx_, gy_, 0, A.rot * HPI, gP);
+  const p = bodyPath(b, gP), pal = PAL[b.type];
+  ctx.fillStyle = pal.ghostF; ctx.fill(p);
+  ctx.setLineDash([5, 5]); ctx.lineWidth = 1.6; ctx.strokeStyle = pal.ghost; ctx.stroke(p); ctx.setLineDash([]);
+}
+
+let scoreImg = null, scoreKey = '';
+function drawScore() {            // napis malowany tylko przy zmianie wyniku
+  const txt = String(Math.round(shown)), mw = nextX() - 52, key = txt + '|' + imgKey + '|' + mw;
+  if (key !== scoreKey) {
+    scoreKey = key; scoreImg = scoreImg || document.createElement('canvas');
+    scoreImg.width = Math.ceil((mw + 16) * scale); scoreImg.height = Math.ceil(C * 1.9 * scale);
+    const g = scoreImg.getContext('2d'); g.setTransform(scale, 0, 0, scale, 6 * scale, C * 1.45 * scale);
+    g.font = `900 ${C * 1.45}px ${FONT}`; g.lineJoin = 'round'; g.lineWidth = 7;
+    g.strokeStyle = TH.inkLine; g.strokeText(txt, 0, 0, mw); g.fillStyle = TH.ink; g.fillText(txt, 0, 0, mw);
+  }
+  ctx.drawImage(scoreImg, -8, -C * 1.45, scoreImg.width / scale, scoreImg.height / scale);
+}
+function render(time) {
+  const al = alpha;
+  for (let i = 0; i < N; i++) { RX[i] = SX[i] + (X[i] - SX[i]) * al; RY[i] = SY[i] + (Y[i] - SY[i]) * al; }
+  budget = 2;
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.globalAlpha = 1;
+  const cw = cv.width, ch = cv.height;
+  ctx.drawImage(bg, CX, 0, cw, ch, 0, 0, cw, ch);
+  if (bgOld) {                 // płynne przejście między motywami
+    const p = (performance.now() - bgT) / 280;
+    if (p < 1) { bgOld.style.opacity = ctx.globalAlpha = 1 - p; ctx.drawImage(bgOld, CX, 0, cw, ch, 0, 0, cw, ch); ctx.globalAlpha = 1; } else dropBG();
+  }
+  if (!Q) drawSoap(ctx, cw, ch);
+  const sh = REDUCED || paused ? 0 : shake, shx = Math.round(Math.sin(time * 71) * sh * scale * 0.5), shy = Math.round(Math.cos(time * 83) * sh * scale * 0.8);
+  ctx.setTransform(scale, 0, 0, scale, OX + shx, OY + shy);
+
+  // wypełnienie rzędów: listwy po bokach planszy
+  if (state === 'play') for (let k = 0; k < SL; k++) {
+    const v = cov[k]; if (v < 0.12) continue;
+    const full = v >= FILL; ctx.fillStyle = full ? TH.barFull : `rgba(${TH.bar},${0.08 + 0.4 * (v / FILL) ** 3})`;
+    ctx.fillRect(-5, k * SLH, 3, SLH + 0.3); ctx.fillRect(W + 2, k * SLH, 3, SLH + 0.3);
+  }
+
+  ctx.save(); ctx.beginPath(); ctx.rect(0, 0, W, H); ctx.clip();
+  if (Q < 3) drawCast();
+  for (const f of flashBands) {
+    const p = f.t / 0.6, a = f.t < 0.25 ? f.t / 0.25 * 0.5 : 0.5 * (1 - (f.t - 0.25) / 0.35), hh = C * (f.t < 0.25 ? 1.1 - f.t * 2.6 : 0.45 + (f.t - 0.25) * 5);
+    ctx.fillStyle = `rgba(255,176,72,${Math.max(0, a) * 0.8})`; ctx.fillRect(0, f.y - hh / 2, W, hh);
+  }
+  for (const p of drops) if (!p.front && p.stuck) drawDrop(p);
+  ctx.globalAlpha = 1;
+  drawHint();
+  drawGhost();
+  for (const b of bodies) if (!b.grp && !b.active && b !== (grab && grab.b)) showBody(b, time, shx, shy);
+  if (grab && !grab.b.grp) drawBody(grab.b, time);
+  if (A.b) drawBody(A.b, time);
+  for (const p of drops) if (!p.front && !p.stuck) drawDrop(p);
+  ctx.globalAlpha = 1;
+  ctx.restore();
+
+  for (const b of bodies) if (b.grp) showBody(b, time, shx, shy);
+  for (const p of drops) if (p.front) drawDrop(p);
+  ctx.globalAlpha = 1;
+
+  // HUD: wyłącznie licznik punktów (i klocek następny jako obraz)
+  if (state !== 'menu' || score > 0) {
+    const k = clamp(hudKick, -0.4, 0.4);
+    ctx.save(); ctx.translate(0, -HUD * 0.5 + C * 0.5); ctx.scale(1 + k * 0.6, 1 - k * 0.35 + Math.max(0, k) * 0.5);
+    drawScore(); ctx.restore();
+  }
+  if (paused) {
+    ctx.fillStyle = TH.veil; ctx.fillRect(-1000, -1000, W + 2000, H + 2000);
+    ctx.fillStyle = TH.ink; ctx.beginPath(); rr(ctx, W / 2 - 34, H / 2 - 48, 24, 90, 7); rr(ctx, W / 2 + 10, H / 2 - 48, 24, 90, 7); ctx.fill();
+  }
+}
+
+/* ============================================================
+   STEROWANIE
+   ============================================================ */
+function setPause(p) {
+  if (p && state !== 'play') return;
+  if (paused === p) return;
+  if (p) endGrab(); paused = p; keys.l = keys.r = keys.d = softPtr = false; keys.dir = 0; fingers.clear(); ms.down = null; steerOff(); dirty = true; SFX.suspend(p);
+}
+/* --- pełny ekran i motyw --- */
+const root = document.documentElement, ui = document.getElementById('ui'), bFS = document.getElementById('bFS'), bDark = document.getElementById('bDark'), bPause = document.getElementById('bPause');
+const fsReq = root.requestFullscreen || root.webkitRequestFullscreen, fsExit = document.exitFullscreen || document.webkitExitFullscreen;
+const FS = !!(fsReq && fsExit && (document.fullscreenEnabled || document.webkitFullscreenEnabled));
+const fsOn = () => !!(document.fullscreenElement || document.webkitFullscreenElement);
+let fsT = -1e4, fsOwn = false;   // czas ostatniej zmiany; czy wywołana z gry (przycisk / F)
+bFS.hidden = !FS;
+function toggleFS() {
+  if (!FS) return;
+  fsT = performance.now(); fsOwn = true;
+  const r = fsOn() ? fsExit.call(document) : fsReq.call(root, { navigationUI: 'hide' });
+  if (r && r.catch) r.catch(() => { fsOwn = false; });
+}
+function onFS() {
+  const on = fsOn(); fsT = performance.now();
+  if (!on && !fsOwn) setPause(true);      // wyjście klawiszem Esc lub gestem systemu = pauza
+  fsOwn = false;
+  bFS.setAttribute('aria-pressed', on);
+  onResize();
+}
+document.addEventListener('fullscreenchange', onFS); document.addEventListener('webkitfullscreenchange', onFS);
+function setDark(on, save) {
+  dark = on; TH = on ? THEMES.dark : THEMES.light; PAL = on ? PALS.dark : PALS.light;
+  root.classList.toggle('dark', on); bDark.setAttribute('aria-pressed', on);
+  document.querySelector('meta[name=theme-color]').content = TH.meta;
+  imgKey++; dirty = true;
+  if (bg) { dropBG(); if (!REDUCED) { bgOld = bg; bgT = performance.now(); bgOld.style.zIndex = 0; } paintBG(); }
+  if (save) try { localStorage.setItem('galaretki-motyw', on ? 'ciemny' : 'jasny'); } catch (_) {}
+}
+for (const [b, f] of [[bFS, toggleFS], [bDark, () => setDark(!dark, true)], [bPause, () => setPause(!paused)]]) b.addEventListener('click', () => {
+  if (!paused) { SFX.init(); SFX.plop(0.5); }
+  f(); st.focus({ preventScroll: true });     // klawisze wracają do gry
+});
+
+const dirKey = () => { keys.dir = keys.l && keys.r ? keys.dir : keys.l ? -1 : keys.r ? 1 : 0; };
+addEventListener('keydown', e => {
+  if (e.ctrlKey || e.metaKey || e.altKey) return;
+  const k = e.code;
+  if (k === 'Tab' || (ui.contains(e.target) && (k === 'Space' || k === 'Enter'))) return;
+  if (['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Space'].includes(k)) e.preventDefault();
+  SFX.init(); hint.mode = 'key';
+  if (e.repeat) return;
+  if (k === 'KeyM') return SFX.toggle();
+  if (k === 'KeyF') return toggleFS();
+  if (k === 'KeyN') return setDark(!dark, true);
+  if (k === 'Escape' && (fsOn() || performance.now() - fsT < 400)) return setPause(true);
+  if (k === 'KeyP' || k === 'Escape') return setPause(!paused);
+  if (paused) return setPause(false);
+  if (state === 'menu') { if (k === 'Space' || k === 'Enter') startGame(); return; }
+  if (k === 'ArrowLeft' || k === 'KeyA') { keys.l = true; keys.dir = -1; keys.das = 0.16; steerOff(); move(-1); }
+  else if (k === 'ArrowRight' || k === 'KeyD') { keys.r = true; keys.dir = 1; keys.das = 0.16; steerOff(); move(1); }
+  else if (k === 'ArrowDown' || k === 'KeyS') keys.d = true;
+  else if (k === 'ArrowUp' || k === 'KeyW') rotate(1);
+  else if (k === 'Space') hardDrop();
+});
+addEventListener('keyup', e => {
+  const k = e.code;
+  if (k === 'ArrowLeft' || k === 'KeyA') { keys.l = false; dirKey(); keys.das = 0.1; }
+  else if (k === 'ArrowRight' || k === 'KeyD') { keys.r = false; dirKey(); keys.das = 0.1; }
+  else if (k === 'ArrowDown' || k === 'KeyS') keys.d = false;
+});
+function toWorld(e) {
+  const r = st.getBoundingClientRect(), k = scale / cssS;
+  return [((e.clientX - r.left) * k - FX) / scale, ((e.clientY - r.top) * k - OY) / scale];
+}
+const onPlay = (x, y) => state === 'menu' && playBtn && Math.hypot(x - playBtn.x, y - playBtn.y) < C * 1.7;
+let softPtr = false;             // przyspieszanie palcem albo przytrzymanym lewym przyciskiem
+
+/* --- mysz: klocek idzie za kursorem, lewy = obrót, prawy = zrzut, kółko = obrót,
+       lewy przytrzymany = szybciej w dół; złapana galaretka = ściskanie --- */
+const ms = { steer: false, ax: 0, ay: 0, down: null, btn: 0, wheel: 0, wheelT: 0 };
+function steerOff() { ms.steer = false; ms.ax = mouse.x; ms.ay = mouse.y; }
+// środek szerokości klocka w bieżącym obrocie względem środka jego pudełka (w komórkach)
+function rotOff() {
+  const sh = SHAPES[A.type], r = ((A.rot % 4) + 4) % 4; let a = 9, b = -9;
+  for (const [cx, cy] of sh.c) { const u = cx + 0.5 - sh.n / 2, v = cy + 0.5 - sh.n / 2, x = [u, -v, -u, v][r]; a = Math.min(a, x); b = Math.max(b, x); }
+  return (a + b) / 2;
+}
+function followMouse(dt) {
+  if ((A.mt -= dt) > 0 || A.drop) return;
+  const d = clamp(mouse.x, 0, W) / C - SHAPES[A.type].n / 2 - rotOff() - A.col;
+  if (Math.abs(d) > 0.62) A.mt = move(Math.sign(d)) ? 0.018 : 0.08;
+}
+function mouseButtons(e) {
+  const now = e.type === 'pointercancel' ? 0 : e.buttons, on = now & ~ms.btn, off = ms.btn & ~now; ms.btn = now;
+  if (on & 1) {
+    if (paused) { setPause(false); return; }
+    if (onPlay(mouse.x, mouse.y)) return startGame();
+    ms.down = { t: performance.now(), x: mouse.x, y: mouse.y };
+    if (startGrab(mouse.x, mouse.y)) grab.id = e.pointerId;
+  }
+  if ((on & 2) && state === 'play' && !paused) hardDrop();
+  if (off & 1) {
+    const d = ms.down; ms.down = null; softPtr = false;
+    if (grab && grab.id === e.pointerId) { endGrab(false); steerOff(); }
+    if (d && e.type !== 'pointercancel' && state === 'play' && performance.now() - d.t < 240 && Math.hypot(mouse.x - d.x, mouse.y - d.y) < 9) rotate(1);
+  }
+}
+st.addEventListener('wheel', e => {
+  if (e.ctrlKey) return;
+  e.preventDefault();
+  if (state !== 'play' || paused) return;
+  const t = performance.now(), dy = e.deltaY * (e.deltaMode === 1 ? 34 : e.deltaMode === 2 ? 300 : 1);
+  if (t - ms.wheelT > 250 || dy * ms.wheel < 0) ms.wheel = 0;
+  ms.wheel += dy;
+  if (Math.abs(ms.wheel) >= 45 && t - ms.wheelT > 110) { rotate(Math.sign(ms.wheel)); ms.wheel = 0; ms.wheelT = t; }
+}, { passive: false });
+
+/* --- dotyk, w dowolnym miejscu ekranu: przeciągnij = przesuń, stuknij = obróć, w dół = szybciej,
+       machnij w dół = zrzut, przytrzymaj galaretkę = ściskanie; drugi palec może w tym czasie obracać --- */
+const fingers = new Map();
+let tstep = C * 0.8;
+// ślad palca z ostatnich ~90 ms (i jeden punkt starszy, bo wolne telefony zgłaszają ruch rzadko)
+function trail(t, now, x, y) { t.x = x; t.y = y; t.log.push([now, x, y]); while (t.log.length > 2 && now - t.log[1][0] > 90) t.log.shift(); }
+function touchMove(t, now, x, y) {
+  const px = 1 / cssS;           // jeden piksel ekranu w jednostkach świata
+  trail(t, now, x, y);
+  if (!t.axis) {
+    const dx = x - t.x0, dy = y - t.y0; if (Math.hypot(dx, dy) < 9 * px) return;
+    t.axis = Math.abs(dx) > Math.abs(dy) ? 'h' : 'v';
+  }
+  if (t.axis === 'v') {
+    if (Math.abs(x - t.lx) > tstep * 1.35) { t.axis = 'h'; t.lx = x - Math.sign(x - t.lx) * tstep; t.ly = y; softPtr = false; }
+    else if (y < t.ly) { t.ly = y; softPtr = false; }
+    else if (y - t.ly > 26 * px) { if (!softPtr) t.ty = y; softPtr = true; t.ty = Math.max(t.ty, y); if (y < t.ty - 14 * px) { softPtr = false; t.ly = y; } }
+  }
+  if (t.axis === 'h') {
+    if (y < t.ly) t.ly = y;
+    if (y - t.ly > 46 * px && Math.abs(x - t.log[0][1]) < Math.abs(y - t.log[0][2])) { t.axis = 'v'; t.lx = x; t.ly = y - 27 * px; }
+    else touchDrive(t);
+  }
+}
+function touchDrive(t) {
+  if (!A.b) { t.lx = clamp(t.lx, t.x - tstep * 1.5, t.x + tstep * 1.5); return; }      // ruch między klockami czeka na następny
+  while (Math.abs(t.x - t.lx) >= tstep) { const s = Math.sign(t.x - t.lx); if (move(s)) { t.lx += s * tstep; t.ly = t.y; } else { t.lx = t.x; break; } }
+}
+function touchEnd(t, now, x, y) {
+  trail(t, now, x, y);
+  const [t0, x0, y0] = t.log[0], dx = Math.abs(x - x0), dy = y - y0;
+  let vy = dy * cssS / Math.max(8, now - t0);
+  if (now - t.t < 280) vy = Math.max(vy, (y - t.y0) * cssS / Math.max(8, now - t.t));
+  softPtr = false;
+  if (state !== 'play' || paused) return;
+  if (!t.axis) { if (now - t.t < 280) rotate(1); }
+  else if (vy > 0.6 && dy > dx * 1.3 && (y - t.y0) * cssS > 24) hardDrop();
+}
+// wołane co klatkę: przytrzymanie palca na galaretce, przytrzymanie lewego przycisku, zaległe przesunięcia
+function pointerTick() {
+  const now = performance.now();
+  if (state !== 'play') return;
+  for (const [id, t] of fingers) {
+    if (t.axis === 'h') touchDrive(t);
+    else if (!t.axis && t.jelly && !grab && now - t.t > 190) {
+      mouse.x = t.x; mouse.y = t.y;
+      if (startGrab(t.x, t.y)) { grab.id = id; fingers.delete(id); } else t.jelly = false;
+    }
+  }
+  if (ms.down && !grab && now - ms.down.t > 230) softPtr = true;
+}
+
+st.addEventListener('pointerdown', e => {
+  e.preventDefault(); st.focus({ preventScroll: true }); SFX.init();
+  const [x, y] = toWorld(e);
+  try { st.setPointerCapture(e.pointerId); } catch (_) {}
+  if (e.pointerType === 'mouse') { hint.mode = 'mouse'; mouse.x = x; mouse.y = y; return mouseButtons(e); }
+  hint.mode = 'touch';
+  if (paused) return setPause(false);
+  if (state !== 'play') {
+    if (!onPlay(x, y) && !grab) { mouse.x = x; mouse.y = y; if (startGrab(x, y)) grab.id = e.pointerId; }
+    return;
+  }
+  fingers.set(e.pointerId, { x, y, x0: x, y0: y, lx: x, ly: y, ty: y, t: e.timeStamp, axis: 0, log: [[e.timeStamp, x, y]], jelly: findNode(x, y, C * 0.6) >= 0 });
+});
+st.addEventListener('pointermove', e => {
+  const [x, y] = toWorld(e);
+  if (e.pointerType === 'mouse') {
+    mouse.x = x; mouse.y = y;
+    if (e.buttons !== ms.btn) mouseButtons(e);
+    if (!ms.steer && Math.hypot(x - ms.ax, y - ms.ay) > 8) { ms.steer = true; if (state === 'play') hint.mode = 'mouse'; }
+    st.style.cursor = grab ? 'grabbing' : paused ? 'default' : onPlay(x, y) ? 'pointer' : findNode(x, y, C * 0.6) >= 0 ? 'grab' : 'default';
+    return;
+  }
+  if (grab && grab.id === e.pointerId) { mouse.x = x; mouse.y = y; return; }
+  const t = fingers.get(e.pointerId); if (t) touchMove(t, e.timeStamp, x, y);
+});
+function up(e) {
+  if (e.pointerType === 'mouse') return mouseButtons(e);
+  const [x, y] = toWorld(e), t = fingers.get(e.pointerId), cancel = e.type === 'pointercancel';
+  if (!cancel && !paused) SFX.init();      // iOS odblokowuje dźwięk dopiero przy podniesieniu palca
+  fingers.delete(e.pointerId);
+  if (grab && grab.id === e.pointerId) return endGrab(false);
+  if (t) { if (cancel) softPtr = false; else touchEnd(t, e.timeStamp, x, y); }
+  else if (!cancel && !paused && onPlay(x, y)) startGame();
+}
+st.addEventListener('pointerup', up); st.addEventListener('pointercancel', up);
+document.addEventListener('contextmenu', e => e.preventDefault());
+// iOS: bez lupy, zaznaczania i powiększania strony palcami
+st.addEventListener('touchstart', e => e.preventDefault(), { passive: false });
+document.addEventListener('gesturestart', e => e.preventDefault());
+document.addEventListener('dblclick', e => e.preventDefault());
+
+/* --- podpowiedź sterowania: same obrazki, znikają po wykonaniu ruchu --- */
+const hint = { on: true, mode: matchMedia('(pointer: coarse)').matches ? 'touch' : 'mouse', n: 0, a: { move: 1, rot: 1, drop: 1 }, d: {} };
+try { hint.on = localStorage.getItem('galaretki-sterowanie') !== '1'; } catch (_) {}
+function hintDone(k) {
+  if (!hint.on || hint.d[k]) return;
+  hint.d[k] = true;
+  if (hint.d.move && hint.d.rot && hint.d.drop) try { localStorage.setItem('galaretki-sterowanie', '1'); } catch (_) {}
+}
+function hintStep(dt) {
+  let left = 0; for (const k in hint.a) { if (hint.d[k] || hint.n > 5) hint.a[k] = Math.max(0, hint.a[k] - dt * 2.5); left += hint.a[k]; }
+  if (!left) hint.on = false;
+}
+function drawHint() {
+  if (!hint.on || state !== 'play') return;
+  const g = ctx, t = REDUCED ? 0.5 : (T * 0.55) % 1, wv = Math.sin(t * 6.283), m = hint.mode;
+  const line = (...p) => { g.beginPath(); g.moveTo(p[0], p[1]); for (let i = 2; i < p.length; i += 2) g.lineTo(p[i], p[i + 1]); g.stroke(); };
+  const lr = y => { line(-26, y, 26, y); line(-19, y - 7, -26, y, -19, y + 7); line(19, y - 7, 26, y, 19, y + 7); };
+  const turn = y => { g.beginPath(); g.arc(0, y, 13, -2.6, 1.9); g.stroke(); const x = 13 * Math.cos(1.9), v = y + 13 * Math.sin(1.9); line(x + 8, v - 6, x, v, x + 6, v + 8); };
+  const down = y => { line(0, y - 15, 0, y + 8); line(-8, y, 0, y + 8, 8, y); line(-13, y + 15, 13, y + 15); };
+  const dot = (x, y, r) => { g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); g.beginPath(); g.arc(x, y, r + 5, 0, 7); g.globalAlpha *= 0.5; g.stroke(); g.globalAlpha *= 2; };
+  const mice = b => { g.beginPath(); rr(g, -13, 4, 26, 38, 12.5); g.stroke(); line(-13, 19, 13, 19); line(0, 4, 0, 19); if (b) { g.save(); g.beginPath(); rr(g, -13, 4, 26, 38, 12.5); g.clip(); g.fillRect(b < 0 ? -13 : 0, 4, 13, 15); g.restore(); } };
+  const cap = (x, w, f) => { g.beginPath(); rr(g, x - w / 2, 12, w, 25, 6); g.stroke(); if (f) f(x, 24.5); };
+  const draw = {
+    move: () => { lr(-20); if (m === 'touch') dot(wv * 15, 20, 9); else if (m === 'mouse') { g.translate(wv * 9, 0); mice(0); } else { cap(-15, 25, (x, y) => line(x + 3, y - 5, x - 3, y, x + 3, y + 5)); cap(15, 25, (x, y) => line(x - 3, y - 5, x + 3, y, x - 3, y + 5)); } },
+    rot: () => { turn(-20); if (m === 'touch') dot(0, 20, 8 + 3 * Math.max(0, wv)); else if (m === 'mouse') mice(-1); else cap(0, 25, (x, y) => line(x - 5, y + 3, x, y - 3, x + 5, y + 3)); },
+    drop: () => { down(-22); if (m === 'touch') dot(0, 10 + 26 * Math.min(1, t * 1.6) ** 2, 9); else if (m === 'mouse') mice(1); else cap(0, 62); }
+  };
+  g.lineCap = g.lineJoin = 'round'; g.lineWidth = 3; g.strokeStyle = g.fillStyle = TH.ink;
+  ['move', 'rot', 'drop'].forEach((k, i) => {
+    if (hint.a[k] <= 0) return;
+    g.save(); g.globalAlpha = 0.55 * hint.a[k]; g.translate(W * (i * 2 + 1) / 6, H * 0.42); draw[k](); g.restore();
+  });
+}
+
+function onResize() { resize(); if (dirty) render(T); }
+new ResizeObserver(onResize).observe(st);
+addEventListener('resize', onResize);
+addEventListener('blur', () => { if (performance.now() - fsT > 900) setPause(true); });   // samo przejście w pełny ekran nie pauzuje
+document.addEventListener('visibilitychange', () => { if (document.hidden) setPause(true); });
+
+/* ============================================================
+   PĘTLA GŁÓWNA
+   ============================================================ */
+let last = 0, acc = 0, per = 1 / 60, uiKey = '';
+function frame(t) {
+  requestAnimationFrame(frame);
+  const raw = Math.max(0, (t - last) / 1000); last = t;
+  // zegar przeglądarki lubi drgać o ułamki milisekundy: drobne odchyłki wyrównujemy do rytmu ekranu
+  let dt = Math.min(0.05, raw);
+  if (Math.abs(raw - per) < per * 0.2) { per += (raw - per) * 0.03; dt = per; }
+  else if (raw > 0.003 && raw < 0.05) per += (raw - per) * (raw < per ? 0.1 : 0.02);
+  const key = state + paused; if (key !== uiKey) { uiKey = key; ui.classList.toggle('play', state === 'play' && !paused); bPause.hidden = state !== 'play'; bPause.setAttribute('aria-pressed', paused); }
+  if (paused) { if (dirty || bgOld) { dirty = false; render(T); } return; }      // w pauzie nic nie rysujemy: oszczędza baterię
+  pointerTick();
+  acc += dt; let k = 0;
+  while (acc >= STEP && k < 7) { step(STEP); acc -= STEP; k++; }
+  if (k === 7) acc = 0;
+  alpha = clamp(acc / STEP, 0, 1); dirty = false;
+  render(T);
+  watch(raw);
+}
+// Pilnowanie płynności: gdy klatki nie nadążają, jakość spada o poziom.
+// Jeśli to nic nie daje (np. telefon w trybie oszczędzania trzyma 30 kl./s), wraca pełna.
+let win = [], winT = 0, bad = 0, q0 = 0, med0 = 0, locked = false;
+function watch(raw) {
+  if (raw > 0.4) { win = []; winT = 0; return; }
+  win.push(raw); winT += raw;
+  if (locked || (winT < 1.3 && win.length < 90) || win.length < 6) return;
+  const v = win.sort((a, b) => a - b), med = v[v.length >> 1], jank = v.filter(x => x > med * 1.6).length / v.length;
+  win = []; winT = 0;
+  if (med < 0.0215 && jank < 0.18) { bad = 0; return; }
+  if (++bad < (med > 0.03 ? 1 : 2)) return;
+  bad = 0;
+  if (Q < 3) { if (!med0) { med0 = med; q0 = Q; } Q++; }
+  else { locked = true; if (med > med0 * 0.92) Q = q0; else return; }
+  resize(true); render(T);
+}
+Q = softwareGL() ? 1 : 0;
+try { if (localStorage.getItem('galaretki-motyw') === 'ciemny') setDark(true); } catch (_) {}
+resize(); menu(); requestAnimationFrame(frame);
+</script>
+</body>
+</html>
